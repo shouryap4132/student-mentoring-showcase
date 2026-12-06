@@ -1,0 +1,90 @@
+@import url("https://api.fontshare.com/v2/css?f[]=satoshi@1,2&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700;1,900&display=swap");
+
+@import "tailwindcss";
+
+
+@theme {
+  --font-playfair: "Playfair Display", serif;
+  --font-satoshi: "Satoshi", sans-serif;
+  --color-ink:   #0c0b08;
+  --color-ink-2: #131109;
+  --color-ink-3: #1a1710;
+  --color-cream: #ede0c4;
+  --color-cream-2: #c9b99a;
+  --color-amber: #c9943a;
+  --color-amber-2: #e8b455;
+  --color-sage:  #5a7a5e;
+}
+
+/* ── Lenis smooth scroll (recommended base rules) ─────────────── */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-stopped { overflow: hidden; }
+.lenis.lenis-smooth iframe { pointer-events: none; }
+
+/* ── Base ─────────────────────────────────────────────────────── */
+html, body {
+  background-color: #0c0b08;
+  color: #ede0c4;
+  min-height: 100%;
+  /* Faint ruled-line texture — like notebook paper at 4% opacity */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 47px,
+    rgba(237, 224, 196, 0.032) 47px,
+    rgba(237, 224, 196, 0.032) 48px
+  );
+}
+
+/* ── Surface layers ───────────────────────────────────────────── */
+.surface {
+  background: #131109;
+  border: 1px solid rgba(237, 224, 196, 0.07);
+}
+
+.surface-raised {
+  background: #1a1710;
+  border: 1px solid rgba(237, 224, 196, 0.10);
+}
+
+/* ── Refined glass — warm-tinted, used sparingly ──────────────── */
+.glass {
+  background: rgba(237, 224, 196, 0.04);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(237, 224, 196, 0.08);
+}
+
+.glass-warm {
+  background: rgba(201, 148, 58, 0.06);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(201, 148, 58, 0.15);
+}
+
+/* ── Rule line ────────────────────────────────────────────────── */
+.rule { border-color: rgba(237, 224, 196, 0.10); }
+.rule-amber { border-color: rgba(201, 148, 58, 0.35); }
+
+/* ── Annotation text ──────────────────────────────────────────── */
+.annotation {
+  font-family: var(--font-satoshi);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.38em;
+  text-transform: uppercase;
+  color: rgba(237, 224, 196, 0.28);
+}
+
+/* ── Amber text utility (replaces gradient-text) ─────────────── */
+.gradient-text { color: #c9943a; }
+
+/* ── Sidebar active border ────────────────────────────────────── */
+.sidebar-active {
+  background: rgba(201, 148, 58, 0.08);
+  border-left: 2px solid #c9943a;
+  color: #ede0c4;
+}
