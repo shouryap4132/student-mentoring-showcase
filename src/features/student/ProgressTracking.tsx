@@ -46,62 +46,41 @@ export default function ProgressTracking({ profile }: any) {
     return () => { if (channel) supabase.removeChannel(channel); };
   }, [profile]);
 
-  const percentage = progress.goalHours
-    ? Math.min(100, (progress.hoursLearned / progress.goalHours) * 100)
-    : 0;
+  const percentage = progress.goalHours ? Math.min(100, (progress.hoursLearned / progress.goalHours) * 100) : 0;
 
   return (
-    <div className="space-y-12">
-      {/* The number IS the headline — no section header needed */}
-      <div>
-        <p className="font-playfair font-bold leading-none" style={{ fontSize: "clamp(5rem,14vw,11rem)", color: "#ede0c4", opacity: progress.loading ? 0.2 : 1 }}>
-          {progress.loading ? "—" : `${percentage.toFixed(0)}%`}
-        </p>
-        <p className="annotation mt-3" style={{ color: "#c9943a" }}>
-          of {progress.goalHours}-hour monthly goal completed
-        </p>
-      </div>
-
-      {/* Thin animated amber track */}
-      <div>
-        <div className="w-full h-px" style={{ background: "rgba(237,224,196,0.08)" }}>
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${percentage}%` }}
-            transition={{ duration: 1.2, ease: "easeOut" }}
-            className="h-px"
-            style={{ background: "#c9943a" }}
-          />
-        </div>
-        <div className="flex justify-between mt-2">
-          <span className="annotation" style={{ opacity: 0.2 }}>0 hrs</span>
-          <span className="annotation" style={{ opacity: 0.2 }}>{progress.goalHours} hrs</span>
-        </div>
-      </div>
-
-      {/* Secondary stats — no cards, just ruled pairs */}
-      <div className="flex gap-12 pt-4" style={{ borderTop: "1px solid rgba(237,224,196,0.06)" }}>
+    <div className="space-y-8">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="annotation mb-2" style={{ opacity: 0.3 }}>Hours learned</p>
-          <p className="font-playfair font-bold text-3xl" style={{ color: "#ede0c4" }}>
-            {progress.loading ? "—" : progress.hoursLearned.toFixed(1)}
-          </p>
+          <h2 className="text-3xl font-playfair font-bold">Learning Progress</h2>
+          <p className="text-stone-500 mt-2">Real-time progress synced with approved tutor sessions.</p>
         </div>
-        <div>
-          <p className="annotation mb-2" style={{ opacity: 0.3 }}>Sessions completed</p>
-          <p className="font-playfair font-bold text-3xl" style={{ color: "#ede0c4" }}>
-            {progress.loading ? "—" : progress.sessionsAttended}
-          </p>
+        <div className="bg-stone-900 text-white px-6 py-4 rounded-3xl">
+          <p className="text-[10px] uppercase tracking-[0.3em] text-stone-400">Goal</p>
+          <p className="text-2xl font-playfair font-bold">{progress.goalHours} hrs</p>
         </div>
       </div>
 
-      {percentage >= 100 && (
-        <div className="p-6" style={{ background: "rgba(201,148,58,0.06)", borderLeft: "2px solid #c9943a" }}>
-          <p className="font-playfair italic text-lg" style={{ color: "#c9943a" }}>
-            Goal reached. Keep going.
-          </p>
+      <div className="bg-black text-white p-10 rounded-[3rem]">
+        <p className="text-sm text-stone-400 mb-2 uppercase tracking-widest font-bold">Monthly Goal</p>
+        <h4 className="text-2xl font-playfair mb-8">
+          {progress.loading ? "Loading progress..." : `${percentage.toFixed(0)}% completed`}
+        </h4>
+        <div className="w-full bg-stone-800 h-4 rounded-full overflow-hidden">
+          <motion.div initial={{ width: 0 }} animate={{ width: `${percentage}%` }} className="bg-white h-full" />
         </div>
-      )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-6">
+        <div className="bg-white p-8 rounded-3xl border border-stone-200">
+          <p className="text-stone-400 text-[10px] font-bold uppercase mb-2">Hours Learned</p>
+          <p className="text-xl font-bold">{progress.loading ? "..." : progress.hoursLearned.toFixed(1)}</p>
+        </div>
+        <div className="bg-white p-8 rounded-3xl border border-stone-200">
+          <p className="text-stone-400 text-[10px] font-bold uppercase mb-2">Sessions Completed</p>
+          <p className="text-xl font-bold">{progress.loading ? "..." : progress.sessionsAttended}</p>
+        </div>
+      </div>
     </div>
   );
 }

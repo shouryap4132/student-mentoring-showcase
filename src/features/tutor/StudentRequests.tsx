@@ -51,61 +51,33 @@ export default function StudentRequests() {
   };
 
   if (loading) return (
-    <div className="flex items-center justify-center py-20">
-      <div className="w-6 h-6 border animate-spin" style={{ borderColor: "rgba(201,148,58,0.3)", borderTopColor: "#c9943a" }} />
+    <div className="flex justify-center py-20">
+      <div className="w-8 h-8 border-2 border-stone-200 border-t-black rounded-full animate-spin" />
     </div>
   );
 
   return (
-    <div className="space-y-8">
-      <div className="pb-6 border-b" style={{ borderColor: "rgba(237,224,196,0.07)" }}>
-        <p className="annotation mb-2" style={{ opacity: 0.4 }}>Incoming</p>
-        <h2 className="font-playfair font-bold" style={{ fontSize: "clamp(1.8rem,3vw,2.8rem)", color: "#ede0c4" }}>
-          Student Requests
-        </h2>
-      </div>
-
+    <div className="space-y-6">
+      <h2 className="text-3xl font-playfair font-bold">Student Requests</h2>
       {requests.length === 0 ? (
-        <div className="py-16 border text-center" style={{ borderColor: "rgba(237,224,196,0.07)", borderStyle: "dashed" }}>
-          <p className="annotation" style={{ opacity: 0.25 }}>No pending requests</p>
-          <p className="font-playfair italic mt-2" style={{ color: "rgba(237,224,196,0.2)", fontSize: "1.1rem" }}>
-            You're all caught up.
-          </p>
-        </div>
+        <div className="p-10 border-2 border-dashed rounded-3xl text-center text-stone-400">No pending requests.</div>
       ) : (
-        <div className="space-y-0 border" style={{ borderColor: "rgba(237,224,196,0.08)" }}>
-          {requests.map((req, i) => (
-            <div
-              key={req.id}
-              className="flex items-center justify-between gap-6 px-8 py-6"
-              style={{
-                background: i % 2 === 0 ? "#131109" : "transparent",
-                borderBottom: "1px solid rgba(237,224,196,0.06)",
-              }}
-            >
+        <div className="grid gap-4">
+          {requests.map((req) => (
+            <div key={req.id} className="p-6 bg-white border border-stone-200 rounded-3xl shadow-sm flex justify-between items-center">
               <div>
-                <p className="annotation mb-1" style={{ opacity: 0.35 }}>Incoming Request</p>
-                <h4 className="font-playfair font-bold text-xl" style={{ color: "#ede0c4" }}>
-                  {req.student?.full_name || "Unknown Student"}
-                </h4>
-                {req.student?.grade_level && (
-                  <p className="text-xs mt-0.5" style={{ color: "#7a6e5f" }}>{req.student.grade_level}</p>
-                )}
-                <p className="text-sm mt-1" style={{ color: "rgba(237,224,196,0.45)" }}>Subject: {req.subject}</p>
+                <p className="text-xs font-bold text-stone-400 uppercase tracking-widest">Incoming Request</p>
+                <h4 className="text-xl font-bold mt-1">{req.student?.full_name || "Unknown Student"}</h4>
+                {req.student?.grade_level && <p className="text-sm text-stone-400">{req.student.grade_level}</p>}
+                <p className="text-stone-500 mt-1">Subject: {req.subject}</p>
               </div>
-              <div className="flex gap-3 shrink-0">
-                <button
-                  onClick={() => handleDecline(req.id, req.student_id)}
-                  className="px-5 py-2.5 text-xs font-black uppercase tracking-widest border transition-colors"
-                  style={{ borderColor: "rgba(237,224,196,0.12)", color: "rgba(237,224,196,0.5)", background: "transparent" }}
-                >
+              <div className="flex gap-3">
+                <button onClick={() => handleDecline(req.id, req.student_id)}
+                  className="px-6 py-3 bg-stone-200 text-stone-900 rounded-xl text-xs font-bold uppercase hover:bg-stone-300 transition-all">
                   Decline
                 </button>
-                <button
-                  onClick={() => handleAccept(req.id, req.student_id)}
-                  className="px-5 py-2.5 text-xs font-black uppercase tracking-widest"
-                  style={{ background: "#c9943a", color: "#0c0b08" }}
-                >
+                <button onClick={() => handleAccept(req.id, req.student_id)}
+                  className="px-6 py-3 bg-black text-white rounded-xl text-xs font-bold uppercase hover:bg-stone-900 transition-all">
                   Accept
                 </button>
               </div>

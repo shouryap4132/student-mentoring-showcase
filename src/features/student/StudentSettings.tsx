@@ -2,21 +2,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
 
-const inputStyle = {
-  background: "rgba(237,224,196,0.04)",
-  border: "1px solid rgba(237,224,196,0.10)",
-  color: "#ede0c4",
-  outline: "none",
-  width: "100%",
-  padding: "14px 16px",
-  fontSize: 14,
-  fontFamily: "inherit",
-  resize: "none" as const,
-};
-
-const focusBorder = (e: React.FocusEvent<any>) => { e.target.style.borderColor = "rgba(201,148,58,0.4)"; };
-const blurBorder  = (e: React.FocusEvent<any>) => { e.target.style.borderColor = "rgba(237,224,196,0.10)"; };
-
 export default function StudentSettings({ profile, setProfile }: any) {
   const [name, setName] = useState(profile?.full_name || "");
   const [bio, setBio] = useState(profile?.bio || "");
@@ -60,103 +45,70 @@ export default function StudentSettings({ profile, setProfile }: any) {
       .from("profiles")
       .update({ full_name: name, bio, knowledge_level: knowledge })
       .eq("id", profile.id);
-    if (error) toast.error("Update failed");
+    if (error) toast.error(error.message);
     else { setProfile({ ...profile, full_name: name, bio, knowledge_level: knowledge }); toast.success("Settings saved!"); }
     setLoading(false);
   };
 
   return (
-    <div className="max-w-2xl space-y-10">
-      <div className="pb-6 border-b" style={{ borderColor: "rgba(237,224,196,0.07)" }}>
-        <p className="annotation mb-2" style={{ opacity: 0.4 }}>Account</p>
-        <h2 className="font-playfair font-bold" style={{ fontSize: "clamp(1.8rem,3vw,2.8rem)", color: "#ede0c4" }}>
-          Settings
-        </h2>
-        <p className="text-sm mt-2" style={{ color: "#7a6e5f" }}>Manage your profile and learning preferences.</p>
+    <div className="max-w-3xl space-y-10">
+      <div>
+        <h2 className="text-4xl font-playfair font-bold">Account Settings</h2>
+        <p className="text-stone-500 mt-2">Manage your profile and learning preferences.</p>
       </div>
 
-      {/* Avatar */}
-      <div className="p-8 border flex items-center gap-8" style={{ background: "#131109", borderColor: "rgba(237,224,196,0.08)" }}>
-        <div className="relative shrink-0">
-          <div
-            className="flex items-center justify-center overflow-hidden font-bold text-2xl"
-            style={{ width: 80, height: 80, background: "rgba(201,148,58,0.1)", color: "#c9943a" }}
-          >
-            {profile?.avatar_url ? (
-              <img src={profile.avatar_url} alt="Profile" className="w-full h-full object-cover" />
-            ) : (
-              name?.charAt(0).toUpperCase() || "?"
-            )}
+      <div className="bg-white rounded-[2.5rem] border border-stone-200 p-8 shadow-sm">
+        <h3 className="text-2xl font-playfair font-bold mb-6">Profile Picture</h3>
+        <div className="flex items-center gap-8">
+          <div className="relative group">
+            <div className="w-32 h-32 bg-stone-100 rounded-3xl flex items-center justify-center border border-stone-200 overflow-hidden">
+              {profile?.avatar_url ? (
+                <img src={profile.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-4xl font-bold text-stone-300">{name?.charAt(0).toUpperCase() || "?"}</span>
+              )}
+            </div>
+            <label className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer rounded-3xl">
+              <span className="text-white text-sm font-bold text-center">Upload Photo</span>
+              <input type="file" accept="image/*" onChange={uploadAvatar} disabled={uploading} className="hidden" />
+            </label>
           </div>
-          <label
-            className="absolute inset-0 flex items-center justify-center cursor-pointer transition-opacity opacity-0 hover:opacity-100"
-            style={{ background: "rgba(12,11,8,0.75)" }}
-          >
-            <span className="text-xs font-bold text-center" style={{ color: "#ede0c4" }}>
-              {uploading ? "Uploading..." : "Change"}
-            </span>
-            <input type="file" accept="image/*" onChange={uploadAvatar} disabled={uploading} className="hidden" />
-          </label>
-        </div>
-        <div>
-          <p className="annotation mb-2" style={{ opacity: 0.4 }}>Profile Photo</p>
-          <label className="cursor-pointer">
-            <span className="text-sm font-bold border-b" style={{ color: "#c9943a", borderColor: "rgba(201,148,58,0.3)" }}>
+          <div>
+            <p className="text-sm text-stone-600 mb-4">Upload a profile picture to help tutors connect with you.</p>
+            <label className="inline-block px-6 py-3 bg-black text-white rounded-2xl font-bold text-xs uppercase tracking-widest cursor-pointer hover:bg-stone-900 transition-all">
               {uploading ? "Uploading..." : "Choose Photo"}
-            </span>
-            <input type="file" accept="image/*" onChange={uploadAvatar} disabled={uploading} className="hidden" />
-          </label>
-          <p className="text-xs mt-1" style={{ color: "rgba(237,224,196,0.2)" }}>PNG, JPG up to 2MB</p>
+              <input type="file" accept="image/*" onChange={uploadAvatar} disabled={uploading} className="hidden" />
+            </label>
+          </div>
         </div>
       </div>
 
-      {/* Fields */}
-      <div className="space-y-5">
+      <div className="bg-white rounded-[2.5rem] border border-stone-200 p-8 shadow-sm space-y-6">
+        <h3 className="text-2xl font-playfair font-bold">Personal Information</h3>
         <div>
-          <label className="annotation block mb-2" style={{ opacity: 0.4 }}>Display Name</label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+          <label className="text-[10px] font-black uppercase tracking-widest text-stone-400 block mb-2">Display Name</label>
+          <input type="text" value={name} onChange={(e) => setName(e.target.value)}
             placeholder="Your name"
-            onFocus={focusBorder}
-            onBlur={blurBorder}
-            style={inputStyle}
-          />
+            className="w-full p-4 bg-stone-50 border border-stone-200 rounded-2xl outline-none focus:ring-2 focus:ring-black transition-all" />
         </div>
         <div>
-          <label className="annotation block mb-2" style={{ opacity: 0.4 }}>Bio</label>
-          <textarea
-            value={bio}
-            onChange={(e) => setBio(e.target.value)}
+          <label className="text-[10px] font-black uppercase tracking-widest text-stone-400 block mb-2">Bio</label>
+          <textarea value={bio} onChange={(e) => setBio(e.target.value)}
             placeholder="Tell tutors about your learning goals."
-            rows={4}
-            onFocus={focusBorder}
-            onBlur={blurBorder}
-            style={inputStyle}
-          />
-          <p className="annotation mt-1" style={{ opacity: 0.2 }}>{bio.length}/200 characters</p>
+            className="w-full p-4 bg-stone-50 border border-stone-200 rounded-2xl outline-none focus:ring-2 focus:ring-black transition-all resize-none"
+            rows={4} />
+          <p className="text-[10px] text-stone-400 mt-2">{bio.length}/200 characters</p>
         </div>
         <div>
-          <label className="annotation block mb-2" style={{ opacity: 0.4 }}>What do you already know?</label>
-          <textarea
-            value={knowledge}
-            onChange={(e) => setKnowledge(e.target.value)}
+          <label className="text-[10px] font-black uppercase tracking-widest text-stone-400 block mb-2">What do you already know?</label>
+          <textarea value={knowledge} onChange={(e) => setKnowledge(e.target.value)}
             placeholder="E.g., 'Intermediate algebra, basic geometry, Python fundamentals'"
-            rows={3}
-            onFocus={focusBorder}
-            onBlur={blurBorder}
-            style={inputStyle}
-          />
-          <p className="annotation mt-1" style={{ opacity: 0.2 }}>Helps tutors customize their approach for you.</p>
+            className="w-full p-4 bg-stone-50 border border-stone-200 rounded-2xl outline-none focus:ring-2 focus:ring-black transition-all resize-none"
+            rows={3} />
+          <p className="text-[10px] text-stone-400 mt-2">This helps tutors customize their approach for you.</p>
         </div>
-
-        <button
-          onClick={handleUpdate}
-          disabled={loading}
-          className="py-4 px-10 text-xs font-black uppercase tracking-widest transition-opacity disabled:opacity-40"
-          style={{ background: "#c9943a", color: "#0c0b08" }}
-        >
+        <button onClick={handleUpdate} disabled={loading}
+          className="w-full px-8 py-4 bg-black text-white rounded-2xl font-bold text-xs uppercase tracking-widest hover:bg-stone-900 transition-all disabled:opacity-50">
           {loading ? "Saving..." : "Save Settings"}
         </button>
       </div>

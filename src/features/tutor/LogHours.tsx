@@ -4,20 +4,6 @@ import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
 import { queueEmailNotification } from "../../lib/notifications";
 
-const inputStyle = {
-  background: "rgba(237,224,196,0.04)",
-  border: "1px solid rgba(237,224,196,0.10)",
-  color: "#ede0c4",
-  outline: "none",
-  width: "100%",
-  padding: "14px 16px",
-  fontSize: 14,
-  fontFamily: "inherit",
-};
-
-const focusBorder = (e: React.FocusEvent<any>) => { e.target.style.borderColor = "rgba(201,148,58,0.4)"; };
-const blurBorder  = (e: React.FocusEvent<any>) => { e.target.style.borderColor = "rgba(237,224,196,0.10)"; };
-
 export default function LogHours() {
   const [students, setStudents] = useState<any[]>([]);
   const [studentId, setStudentId] = useState("");
@@ -84,37 +70,31 @@ export default function LogHours() {
   };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-10">
-      <div className="pb-6 border-b" style={{ borderColor: "rgba(237,224,196,0.07)" }}>
-        <p className="annotation mb-2" style={{ opacity: 0.4 }}>Tutor Tools</p>
-        <h1 className="font-playfair font-bold" style={{ fontSize: "clamp(1.8rem,3vw,2.8rem)", color: "#ede0c4" }}>
-          Log Hours
-        </h1>
-        <p className="text-sm mt-2" style={{ color: "#7a6e5f" }}>
-          Record every session so your dashboard metrics update automatically.
-        </p>
-      </div>
+    <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="space-y-10">
+      <header>
+        <div className="flex items-center gap-3 mb-2">
+          <span className="h-px w-8 bg-stone-300"></span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-stone-400">Tutor Tools</span>
+        </div>
+        <h1 className="text-4xl font-playfair">Log Tutoring Hours</h1>
+        <p className="text-stone-500 mt-2">Record every session so your dashboard metrics update automatically.</p>
+      </header>
 
-      <div className="max-w-2xl border" style={{ borderColor: "rgba(237,224,196,0.08)", background: "#131109" }}>
-        <form onSubmit={handleLogHours} className="p-8 space-y-6">
-          <div className="grid gap-5 md:grid-cols-2">
-            <div>
-              <label className="annotation block mb-2" style={{ opacity: 0.4 }}>Student</label>
+      <section className="bg-white rounded-[2.5rem] border border-stone-200 p-10 shadow-sm max-w-3xl">
+        <form onSubmit={handleLogHours} className="space-y-8">
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-2">
+              <label className="font-satoshi text-[10px] uppercase tracking-widest text-stone-400">Student</label>
               {loading ? (
-                <div className="h-12 animate-pulse" style={{ background: "rgba(237,224,196,0.04)" }} />
+                <div className="h-12 rounded-2xl bg-stone-100 animate-pulse" />
               ) : (
-                <select
-                  value={studentId}
-                  onChange={(e) => setStudentId(e.target.value)}
-                  onFocus={focusBorder}
-                  onBlur={blurBorder}
-                  style={{ ...inputStyle }}
-                >
+                <select value={studentId} onChange={(e) => setStudentId(e.target.value)}
+                  className="w-full bg-stone-100 border-none rounded-2xl p-4 outline-none focus:ring-2 focus:ring-black transition-all">
                   {students.length === 0 ? (
-                    <option value="" style={{ background: "#131109" }}>No students found</option>
+                    <option value="">No students found</option>
                   ) : (
                     students.map((s) => (
-                      <option key={s.student_id} value={s.student_id} style={{ background: "#131109" }}>
+                      <option key={s.student_id} value={s.student_id}>
                         {s.student?.full_name || s.student_id}
                       </option>
                     ))
@@ -122,71 +102,39 @@ export default function LogHours() {
                 </select>
               )}
             </div>
-            <div>
-              <label className="annotation block mb-2" style={{ opacity: 0.4 }}>Date &amp; Time</label>
-              <input
-                type="datetime-local"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                onFocus={focusBorder}
-                onBlur={blurBorder}
-                style={inputStyle}
-              />
+            <div className="space-y-2">
+              <label className="font-satoshi text-[10px] uppercase tracking-widest text-stone-400">Date</label>
+              <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)}
+                className="w-full bg-stone-100 border-none rounded-2xl p-4 outline-none focus:ring-2 focus:ring-black transition-all" />
             </div>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2">
-            <div>
-              <label className="annotation block mb-2" style={{ opacity: 0.4 }}>Hours</label>
-              <input
-                type="number"
-                min="0"
-                step="0.25"
-                value={hours}
-                onChange={(e) => setHours(e.target.value)}
-                placeholder="1.5"
-                onFocus={focusBorder}
-                onBlur={blurBorder}
-                style={inputStyle}
-              />
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-2">
+              <label className="font-satoshi text-[10px] uppercase tracking-widest text-stone-400">Hours</label>
+              <input type="number" min="0" step="0.25" value={hours} onChange={(e) => setHours(e.target.value)} placeholder="1.5"
+                className="w-full bg-stone-100 border-none rounded-2xl p-4 outline-none focus:ring-2 focus:ring-black transition-all" />
             </div>
-            <div>
-              <label className="annotation block mb-2" style={{ opacity: 0.4 }}>Subject</label>
-              <input
-                type="text"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="Algebra, Writing, Science"
-                onFocus={focusBorder}
-                onBlur={blurBorder}
-                style={inputStyle}
-              />
+            <div className="space-y-2">
+              <label className="font-satoshi text-[10px] uppercase tracking-widest text-stone-400">Subject</label>
+              <input type="text" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Algebra, Writing, Science"
+                className="w-full bg-stone-100 border-none rounded-2xl p-4 outline-none focus:ring-2 focus:ring-black transition-all" />
             </div>
           </div>
 
-          <div>
-            <label className="annotation block mb-2" style={{ opacity: 0.4 }}>Session Notes</label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={4}
+          <div className="space-y-2">
+            <label className="font-satoshi text-[10px] uppercase tracking-widest text-stone-400">Notes</label>
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4}
               placeholder="Add session details or student progress notes..."
-              onFocus={focusBorder}
-              onBlur={blurBorder}
-              style={{ ...inputStyle, resize: "none" }}
-            />
+              className="w-full bg-stone-100 border-none rounded-2xl p-4 outline-none focus:ring-2 focus:ring-black transition-all resize-none" />
           </div>
 
-          <button
-            type="submit"
-            disabled={saving || loading}
-            className="w-full py-4 text-xs font-black uppercase tracking-widest transition-opacity disabled:opacity-40"
-            style={{ background: "#c9943a", color: "#0c0b08" }}
-          >
+          <button type="submit" disabled={saving || loading}
+            className="w-full bg-black text-white rounded-2xl py-4 font-bold uppercase tracking-[0.2em] disabled:bg-stone-300">
             {saving ? "Saving..." : "Log Hours"}
           </button>
         </form>
-      </div>
+      </section>
     </motion.div>
   );
 }

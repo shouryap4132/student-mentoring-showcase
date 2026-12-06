@@ -3,57 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../auth/AuthProvider";
-import { Sidebar } from "./StudentDashboard";
-
-// ─── Shared content primitives ───────────────────────────────────────────────
-
-function PageHeader({ title, sub }: { title: string; sub?: string }) {
-  return (
-    <div className="mb-10 pb-8 border-b" style={{ borderColor: "rgba(237,224,196,0.07)" }}>
-      <h1 className="font-playfair font-bold leading-tight" style={{ fontSize: "clamp(2rem,4vw,3.5rem)", color: "#ede0c4" }}>
-        {title}
-      </h1>
-      {sub && <p className="text-sm mt-2" style={{ color: "#7a6e5f" }}>{sub}</p>}
-    </div>
-  );
-}
-
-function StatCard({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
-  return (
-    <div className="p-7 border" style={{ borderColor: "rgba(237,224,196,0.08)", background: "#131109" }}>
-      <p className="annotation mb-4" style={{ opacity: 0.4 }}>{label}</p>
-      <p className="font-playfair font-bold text-3xl" style={{ color: accent ? "#c9943a" : "#ede0c4" }}>{value}</p>
-    </div>
-  );
-}
-
-function ActionBtn({ children, onClick, primary }: any) {
-  return (
-    <button onClick={onClick}
-      className="w-full px-6 py-4 font-black text-[10px] uppercase tracking-[0.25em] text-left transition-all"
-      style={primary
-        ? { background: "#c9943a", color: "#0c0b08" }
-        : { background: "transparent", border: "1px solid rgba(237,224,196,0.10)", color: "rgba(237,224,196,0.5)" }}>
-      {children}
-    </button>
-  );
-}
-
-function GlassField({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <label className="annotation" style={{ opacity: 0.5 }}>{label}</label>
-      {children}
-    </div>
-  );
-}
-
-const inputStyle: React.CSSProperties = {
-  width: "100%", background: "rgba(237,224,196,0.04)", border: "1px solid rgba(237,224,196,0.10)",
-  color: "#ede0c4", padding: "0.875rem 1rem", fontFamily: "inherit", fontSize: "0.875rem", outline: "none",
-};
-
-// ─── Main ─────────────────────────────────────────────────────────────────────
 
 export default function LeadershipDashboard() {
   const [view, setView] = useState("overview");
@@ -67,6 +16,7 @@ export default function LeadershipDashboard() {
   const [grantQuery, setGrantQuery] = useState("");
   const [grantLoading, setGrantLoading] = useState(false);
   const [matchingProfiles, setMatchingProfiles] = useState<any[]>([]);
+  // Announcement form state
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
   const [annTarget, setAnnTarget] = useState("all");
@@ -79,37 +29,67 @@ export default function LeadershipDashboard() {
     if (authLoading) return;
     async function load() {
       if (!user) { navigate("/login", { replace: true }); return; }
+
       const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
-      if (!data) { toast.error("Could not load profile."); setLoading(false); return; }
-      const role = data?.role; const arr: string[] = data?.roles ?? [];
-      if (!(role === "master" || role === "leadership" || arr.includes("master") || arr.includes("leadership"))) {
-        navigate("/studentdashboard", { replace: true }); return;
-      }
+
+      if (!data) { toast.error("Could not load profile. Please sign out and try again."); setLoading(false); return; }
+
+      const role = data?.role;
+      const rolesArr: string[] = data?.roles ?? [];
+      const allowed = role === "master" || role === "leadership"
+        || rolesArr.includes("master") || rolesArr.includes("leadership");
+
+      if (!allowed) { navigate("/studentdashboard", { replace: true }); return; }
+
       setProfile(data);
       await Promise.all([fetchLogs(), fetchRequests(), fetchAnnouncements()]);
       setLoading(false);
-      const ch1 = supabase.channel("leadership-hours").on("postgres_changes", { event: "*", schema: "public", table: "hours_logs" }, fetchLogs).subscribe();
-      const ch2 = supabase.channel("leadership-requests").on("postgres_changes", { event: "*", schema: "public", table: "requests" }, fetchRequests).subscribe();
-      const ch3 = supabase.channel("leadership-announcements").on("postgres_changes", { event: "*", schema: "public", table: "announcements" }, fetchAnnouncements).subscribe();
-      return () => { supabase.removeChannel(ch1); supabase.removeChannel(ch2); supabase.removeChannel(ch3); };
+
+      const hoursChannel = supabase.channel("leadership-hours")
+        .on("postgres_changes", { event: "*", schema: "public", table: "hours_logs" }, fetchLogs)
+        .subscribe();
+      const reqChannel = supabase.channel("leadership-requests")
+        .on("postgres_changes", { event: "*", schema: "public", table: "requests" }, fetchRequests)
+        .subscribe();
+      const annChannel = supabase.channel("leadership-announcements")
+        .on("postgres_changes", { event: "*", schema: "public", table: "announcements" }, fetchAnnouncements)
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(hoursChannel);
+        supabase.removeChannel(reqChannel);
+        supabase.removeChannel(annChannel);
+      };
     }
     load();
   }, [navigate, user, authLoading]);
 
   const fetchLogs = async () => {
-    const { data } = await supabase.from("hours_logs").select("*").order("created_at", { ascending: false }).limit(50);
+    const { data } = await supabase.from("hours_logs").select("*")
+      .order("created_at", { ascending: false }).limit(50);
     setLogs(data ?? []);
   };
+
   const fetchRequests = async () => {
-    const { data } = await supabase.from("requests")
-      .select(`id, subject, status, tutor_id, student_id, meeting_date, created_at, student_profile:profiles!requests_student_id_fkey(full_name), tutor_profile:profiles!requests_tutor_id_fkey(full_name)`)
-      .eq("status", "pending").order("created_at", { ascending: false }).limit(50);
+    const { data } = await supabase
+      .from("requests")
+      .select(`
+        id, subject, status, tutor_id, student_id, meeting_date, created_at,
+        student_profile:profiles!requests_student_id_fkey(full_name),
+        tutor_profile:profiles!requests_tutor_id_fkey(full_name)
+      `)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(50);
     setRequests(data ?? []);
   };
+
   const fetchAnnouncements = async () => {
-    const { data } = await supabase.from("announcements")
+    const { data } = await supabase
+      .from("announcements")
       .select(`id, title, body, pinned, target_role, created_at, author:profiles!announcements_author_id_fkey(full_name)`)
-      .order("created_at", { ascending: false }).limit(20);
+      .order("created_at", { ascending: false })
+      .limit(20);
     setAnnouncements(data ?? []);
   };
 
@@ -117,7 +97,11 @@ export default function LeadershipDashboard() {
     setSavingId(id);
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { toast.error("Please sign in again."); setSavingId(null); return; }
-    const { error } = await supabase.from("hours_logs").update({ approved: true, approved_by: session.user.id, approved_at: new Date().toISOString() }).eq("id", id);
+
+    const { error } = await supabase.from("hours_logs")
+      .update({ approved: true, approved_by: session.user.id, approved_at: new Date().toISOString() })
+      .eq("id", id);
+
     if (error) toast.error(error.message);
     else { toast.success("Hours approved."); setLogs((l) => l.map((x) => x.id === id ? { ...x, approved: true } : x)); }
     setSavingId(null);
@@ -127,7 +111,11 @@ export default function LeadershipDashboard() {
     setRequestSavingId(id);
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { toast.error("Please sign in again."); setRequestSavingId(null); return; }
-    const { error } = await supabase.from("requests").update({ status: "accepted", accepted_by: session.user.id, accepted_at: new Date().toISOString() }).eq("id", id);
+
+    const { error } = await supabase.from("requests")
+      .update({ status: "accepted", accepted_by: session.user.id, accepted_at: new Date().toISOString() })
+      .eq("id", id);
+
     if (error) toast.error(error.message);
     else { toast.success("Request accepted."); setRequests((r) => r.filter((x) => x.id !== id)); }
     setRequestSavingId(null);
@@ -136,12 +124,21 @@ export default function LeadershipDashboard() {
   const handleGrantLeadership = async () => {
     if (!grantQuery.trim()) { toast.error("Enter a name to search."); return; }
     setGrantLoading(true);
-    const { data, error } = await supabase.from("profiles").select("id, role, full_name").ilike("full_name", `%${grantQuery.trim()}%`).limit(5);
+    const { data, error } = await supabase.from("profiles")
+      .select("id, role, full_name")
+      .ilike("full_name", `%${grantQuery.trim()}%`)
+      .limit(5);
+
     if (error || !data?.length) { toast.error(error?.message ?? "No user found."); setGrantLoading(false); return; }
     if (data.length > 1) { setMatchingProfiles(data); toast.success(`Found ${data.length} users. Pick one.`); setGrantLoading(false); return; }
-    const t = data[0];
-    if (t.role === "leadership" || t.role === "master") { toast.error("User already has elevated access."); setGrantLoading(false); return; }
-    await promoteProfile(t.id, t.full_name);
+
+    const target = data[0];
+    if (target.role === "leadership" || target.role === "master") {
+      toast.error("User already has elevated access.");
+      setGrantLoading(false);
+      return;
+    }
+    await promoteProfile(target.id, target.full_name);
   };
 
   const promoteProfile = async (id: string, name: string) => {
@@ -157,78 +154,107 @@ export default function LeadershipDashboard() {
     setAnnSaving(true);
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { toast.error("Please sign in again."); setAnnSaving(false); return; }
-    const { error } = await supabase.from("announcements").insert([{ author_id: session.user.id, title: annTitle.trim(), body: annBody.trim(), target_role: annTarget, pinned: annPinned }]);
+
+    const { error } = await supabase.from("announcements").insert([{
+      author_id: session.user.id,
+      title: annTitle.trim(),
+      body: annBody.trim(),
+      target_role: annTarget,
+      pinned: annPinned,
+    }]);
+
     if (error) toast.error(error.message);
-    else { toast.success("Announcement posted!"); setAnnTitle(""); setAnnBody(""); setAnnTarget("all"); setAnnPinned(false); fetchAnnouncements(); }
+    else {
+      toast.success("Announcement posted!");
+      setAnnTitle(""); setAnnBody(""); setAnnTarget("all"); setAnnPinned(false);
+      fetchAnnouncements();
+    }
     setAnnSaving(false);
   };
 
   const handleDeleteAnnouncement = async (id: string) => {
     const { error } = await supabase.from("announcements").delete().eq("id", id);
     if (error) toast.error(error.message);
-    else { toast.success("Deleted."); setAnnouncements((a) => a.filter((x) => x.id !== id)); }
+    else { toast.success("Announcement deleted."); setAnnouncements((a) => a.filter((x) => x.id !== id)); }
   };
 
-  const handleTogglePin = async (id: string, pinned: boolean) => {
-    const { error } = await supabase.from("announcements").update({ pinned: !pinned }).eq("id", id);
+  const handleTogglePin = async (id: string, currentPinned: boolean) => {
+    const { error } = await supabase.from("announcements").update({ pinned: !currentPinned }).eq("id", id);
     if (error) toast.error(error.message);
-    else setAnnouncements((a) => a.map((x) => x.id === id ? { ...x, pinned: !pinned } : x));
+    else setAnnouncements((a) => a.map((x) => x.id === id ? { ...x, pinned: !currentPinned } : x));
   };
 
   if (loading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: "#0c0b08" }}>
-      <div className="w-6 h-6 rounded-full border animate-spin" style={{ borderColor: "rgba(201,148,58,0.3)", borderTopColor: "#c9943a" }} />
+    <div className="min-h-screen flex items-center justify-center bg-stone-50">
+      <div className="w-8 h-8 border-2 border-stone-200 border-t-black rounded-full animate-spin" />
     </div>
   );
 
   const isMaster = profile?.role === "master" || (profile?.roles ?? []).includes("master");
   const pendingLogs = logs.filter((l) => !l.approved).length;
 
-  const sidebarItems = [
-    { key: "overview",       label: "Overview" },
-    { key: "hours",          label: "Approve Hours" },
-    { key: "requests",       label: "Student Requests" },
-    { key: "announcements",  label: "Announcements" },
-    ...(isMaster ? [{ key: "grant", label: "Grant Leadership" }] : []),
-  ];
-
   return (
-    <div className="flex min-h-screen font-satoshi pt-16" style={{ background: "#0c0b08" }}>
-      <Sidebar title={isMaster ? "Master Admin" : "Leadership"} name={profile?.full_name}
-        items={sidebarItems} activeKey={view} onSelect={setView}
-        badges={{ hours: pendingLogs, requests: requests.length }}
-        onSignOut={async () => { await supabase.auth.signOut(); navigate("/"); }}
-      />
+    <div className="flex min-h-screen bg-stone-50 pt-24">
+      <aside className="w-72 border-r border-stone-200 p-8 hidden lg:flex flex-col bg-white fixed h-full left-0 top-0 pt-32 shadow-sm">
+        <div className="mb-10 px-2">
+          <h2 className="text-xl font-playfair font-bold">{profile?.full_name}</h2>
+          <p className="text-[10px] text-stone-400 uppercase tracking-widest mt-1">
+            {isMaster ? "Master Admin" : "Leadership"}
+          </p>
+        </div>
+        <nav className="space-y-1 flex-1">
+          <SidebarBtn label="Overview"          active={view === "overview"}       onClick={() => setView("overview")} />
+          <SidebarBtn label="Approve Hours"     active={view === "hours"}          onClick={() => setView("hours")}
+            count={pendingLogs > 0 ? pendingLogs : null} />
+          <SidebarBtn label="Student Requests"  active={view === "requests"}       onClick={() => setView("requests")}
+            count={requests.length > 0 ? requests.length : null} />
+          <SidebarBtn label="Announcements"     active={view === "announcements"}  onClick={() => setView("announcements")} />
+          {isMaster && (
+            <SidebarBtn label="Grant Leadership" active={view === "grant"} onClick={() => setView("grant")} />
+          )}
+        </nav>
+        <button
+          onClick={async () => { await supabase.auth.signOut({ scope: "local" }); navigate("/"); }}
+          className="text-xs font-bold uppercase tracking-widest text-stone-400 hover:text-black transition-all p-4 text-left"
+        >
+          Sign Out
+        </button>
+      </aside>
 
-      <main className="flex-1 lg:ml-64 p-8 md:p-12">
-        <div className="max-w-4xl mx-auto">
-
+      <main className="flex-1 lg:ml-72 p-6 md:p-10">
+        <div className="max-w-7xl mx-auto">
           {view === "overview" && (
             <div className="space-y-8">
-              <PageHeader title="Leadership Dashboard" sub="Manage requests, approve hours, and post announcements." />
-              <div className="grid gap-4 md:grid-cols-3">
-                <StatCard label="Your Role"           value={isMaster ? "Master" : "Leadership"} accent />
-                <StatCard label="Pending Requests"    value={String(requests.length)} />
-                <StatCard label="Pending Hour Logs"   value={String(pendingLogs)} />
+              <div className="bg-white rounded-[2.5rem] border border-stone-200 p-10 shadow-sm">
+                <h1 className="text-4xl font-playfair font-bold">Leadership Dashboard</h1>
+                <p className="text-stone-500 mt-2">Manage requests, approve logged hours, and promote team members.</p>
+              </div>
+              <div className="grid gap-6 md:grid-cols-3">
+                <StatCard label="Your Role" value={isMaster ? "Master" : "Leadership"} />
+                <StatCard label="Pending Requests" value={String(requests.length)} />
+                <StatCard label="Pending Hour Logs" value={String(pendingLogs)} />
               </div>
               <div className="grid gap-6 md:grid-cols-2">
-                <div className="p-8 border space-y-3" style={{ borderColor: "rgba(237,224,196,0.08)", background: "#131109" }}>
-                  <p className="annotation mb-6" style={{ opacity: 0.4 }}>Quick actions</p>
-                  <ActionBtn onClick={() => setView("requests")} primary>Review Requests →</ActionBtn>
-                  <ActionBtn onClick={() => setView("hours")}>Approve Hours</ActionBtn>
-                  <ActionBtn onClick={() => setView("announcements")}>Post Announcement</ActionBtn>
-                  {isMaster && <ActionBtn onClick={() => setView("grant")}>Grant Leadership</ActionBtn>}
+                <div className="bg-white rounded-[2.5rem] border border-stone-200 p-8 shadow-sm">
+                  <h2 className="text-2xl font-playfair font-bold mb-4">Quick Actions</h2>
+                  <div className="space-y-3">
+                    <button onClick={() => setView("requests")} className="w-full bg-black text-white px-6 py-4 rounded-2xl font-bold hover:bg-stone-900 transition-all">Review Requests</button>
+                    <button onClick={() => setView("hours")} className="w-full bg-stone-100 text-stone-900 px-6 py-4 rounded-2xl font-bold hover:bg-stone-200 transition-all">Approve Hours</button>
+                    <button onClick={() => setView("announcements")} className="w-full bg-stone-100 text-stone-900 px-6 py-4 rounded-2xl font-bold hover:bg-stone-200 transition-all">Post Announcement</button>
+                    {isMaster && <button onClick={() => setView("grant")} className="w-full bg-stone-100 text-stone-900 px-6 py-4 rounded-2xl font-bold hover:bg-stone-200 transition-all">Grant Leadership</button>}
+                  </div>
                 </div>
-                <div className="p-8 border" style={{ borderColor: "rgba(237,224,196,0.08)", background: "#131109" }}>
-                  <p className="annotation mb-6" style={{ opacity: 0.4 }}>Recent requests</p>
-                  <div className="space-y-4">
+                <div className="bg-white rounded-[2.5rem] border border-stone-200 p-8 shadow-sm">
+                  <h2 className="text-2xl font-playfair font-bold mb-4">Pending Requests</h2>
+                  <div className="space-y-3">
                     {requests.slice(0, 3).map((r) => (
-                      <div key={r.id} className="py-3 border-b" style={{ borderColor: "rgba(237,224,196,0.06)" }}>
-                        <p className="font-bold text-sm" style={{ color: "#ede0c4" }}>{r.student_profile?.full_name ?? "Unknown"}</p>
-                        <p className="annotation mt-1" style={{ opacity: 0.4 }}>Tutor: {r.tutor_profile?.full_name ?? r.tutor_id}</p>
+                      <div key={r.id} className="rounded-3xl border border-stone-200 bg-stone-50 p-4">
+                        <p className="font-bold">{r.student_profile?.full_name ?? "Unknown Student"}</p>
+                        <p className="text-sm text-stone-500">Tutor: {r.tutor_profile?.full_name ?? r.tutor_id}</p>
+                        <p className="text-sm text-stone-500">Subject: {r.subject || "General"}</p>
                       </div>
                     ))}
-                    {requests.length === 0 && <p className="annotation" style={{ opacity: 0.3 }}>No pending requests.</p>}
+                    {requests.length === 0 && <p className="text-sm text-stone-400">No pending requests.</p>}
                   </div>
                 </div>
               </div>
@@ -236,114 +262,169 @@ export default function LeadershipDashboard() {
           )}
 
           {view === "hours" && (
-            <div className="space-y-6">
-              <PageHeader title="Approve Hours" sub="Review and approve tutor-logged hours." />
+            <div className="space-y-8">
+              <div className="bg-white rounded-[2.5rem] border border-stone-200 p-10 shadow-sm">
+                <h1 className="text-4xl font-playfair font-bold">Approve Tutor Hours</h1>
+                <p className="text-stone-500 mt-2">Review and approve logged hours before they are finalized.</p>
+              </div>
               {logs.length === 0 ? (
-                <p className="annotation" style={{ opacity: 0.35 }}>No logged hours yet.</p>
-              ) : logs.map((log) => (
-                <div key={log.id} className="p-8 border" style={{ borderColor: "rgba(237,224,196,0.08)", background: "#131109" }}>
-                  <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                    <div>
-                      <p className="annotation mb-2" style={{ color: "#c9943a" }}>{log.subject || "General"}</p>
-                      <p className="font-playfair font-bold text-2xl" style={{ color: "#ede0c4" }}>{log.hours} hrs logged</p>
-                      <p className="text-sm mt-1" style={{ color: "#7a6e5f" }}>Session on {new Date(log.session_date).toLocaleDateString()}</p>
-                    </div>
-                    <p className="annotation" style={{ color: log.approved ? "#5a7a5e" : "#c9943a" }}>
-                      {log.approved ? "✓ Approved" : "Pending"}
-                    </p>
-                  </div>
-                  {!log.approved && (
-                    <button onClick={() => handleApprove(log.id)} disabled={savingId === log.id}
-                      className="mt-6 px-7 py-3 font-black text-[10px] uppercase tracking-[0.25em] disabled:opacity-50 transition-opacity hover:opacity-85"
-                      style={{ background: "#c9943a", color: "#0c0b08" }}>
-                      {savingId === log.id ? "Approving..." : "Approve →"}
-                    </button>
-                  )}
+                <div className="bg-white rounded-[2.5rem] border border-stone-200 p-10 shadow-sm">
+                  <p className="text-stone-500">No logged hours yet.</p>
                 </div>
-              ))}
+              ) : (
+                <div className="space-y-6">
+                  {logs.map((log) => (
+                    <div key={log.id} className="bg-white rounded-[2.5rem] border border-stone-200 p-8 shadow-sm">
+                      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                        <div>
+                          <p className="text-sm text-stone-400 uppercase tracking-[0.3em] mb-2">{log.subject || "General"}</p>
+                          <h2 className="text-2xl font-playfair font-bold">{log.hours} hrs logged</h2>
+                          <p className="text-sm text-stone-500 mt-1">Session on {new Date(log.session_date).toLocaleDateString()}</p>
+                        </div>
+                        <p className={`text-[11px] font-bold uppercase ${log.approved ? "text-emerald-600" : "text-amber-600"}`}>
+                          {log.approved ? "Approved" : "Pending"}
+                        </p>
+                      </div>
+                      {!log.approved && (
+                        <button onClick={() => handleApprove(log.id)} disabled={savingId === log.id}
+                          className="mt-6 bg-black text-white px-6 py-3 rounded-2xl font-bold hover:bg-stone-900 transition-all disabled:opacity-50">
+                          {savingId === log.id ? "Approving..." : "Approve Hours"}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {view === "requests" && (
-            <div className="space-y-6">
-              <PageHeader title="Student Requests" sub="Accept requests to connect students with tutors." />
+            <div className="space-y-8">
+              <div className="bg-white rounded-[2.5rem] border border-stone-200 p-10 shadow-sm">
+                <h1 className="text-4xl font-playfair font-bold">Student Requests</h1>
+                <p className="text-stone-500 mt-2">Accept requests so tutors can start sessions.</p>
+              </div>
               {requests.length === 0 ? (
-                <p className="annotation" style={{ opacity: 0.35 }}>No pending requests.</p>
-              ) : requests.map((r) => (
-                <div key={r.id} className="p-8 border flex flex-col md:flex-row md:items-center md:justify-between gap-4"
-                  style={{ borderColor: "rgba(237,224,196,0.08)", background: "#131109" }}>
-                  <div>
-                    <p className="annotation mb-2" style={{ color: "#c9943a" }}>{r.subject || "Tutoring Request"}</p>
-                    <p className="font-playfair font-bold text-xl" style={{ color: "#ede0c4" }}>{r.student_profile?.full_name ?? "Unknown"}</p>
-                    <p className="text-sm mt-1" style={{ color: "#7a6e5f" }}>Tutor: {r.tutor_profile?.full_name ?? r.tutor_id}</p>
-                    <p className="annotation mt-1" style={{ opacity: 0.35 }}>{new Date(r.created_at).toLocaleDateString()}</p>
-                  </div>
-                  <button onClick={() => handleAcceptRequest(r.id)} disabled={requestSavingId === r.id}
-                    className="px-7 py-3 font-black text-[10px] uppercase tracking-[0.25em] disabled:opacity-50 transition-opacity hover:opacity-85"
-                    style={{ background: "#c9943a", color: "#0c0b08" }}>
-                    {requestSavingId === r.id ? "Accepting..." : "Accept →"}
-                  </button>
+                <div className="bg-white rounded-[2.5rem] border border-stone-200 p-10 shadow-sm">
+                  <p className="text-stone-500">No pending requests.</p>
                 </div>
-              ))}
+              ) : (
+                <div className="space-y-4">
+                  {requests.map((r) => (
+                    <div key={r.id} className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-stone-50 p-6 rounded-3xl border border-stone-200">
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.3em] text-stone-400 mb-2">{r.subject || "Tutoring Request"}</p>
+                        <p className="font-bold text-lg">{r.student_profile?.full_name ?? "Unknown Student"}</p>
+                        <p className="text-sm text-stone-500">Tutor: {r.tutor_profile?.full_name ?? r.tutor_id}</p>
+                        <p className="text-sm text-stone-500">Requested {new Date(r.created_at).toLocaleDateString()}</p>
+                      </div>
+                      <button onClick={() => handleAcceptRequest(r.id)} disabled={requestSavingId === r.id}
+                        className="bg-black text-white px-6 py-3 rounded-2xl font-bold hover:bg-stone-900 transition-all disabled:opacity-50">
+                        {requestSavingId === r.id ? "Accepting..." : "Accept Request"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {view === "announcements" && (
             <div className="space-y-8">
-              <PageHeader title="Announcements" sub="Post updates visible to all students and tutors." />
-              <div className="p-8 border" style={{ borderColor: "rgba(237,224,196,0.08)", background: "#131109" }}>
-                <p className="annotation mb-8" style={{ opacity: 0.45 }}>New announcement</p>
+              <div className="bg-white rounded-[2.5rem] border border-stone-200 p-10 shadow-sm">
+                <h1 className="text-4xl font-playfair font-bold">Announcements</h1>
+                <p className="text-stone-500 mt-2">Post updates visible to all students and tutors.</p>
+              </div>
+
+              {/* Post form */}
+              <div className="bg-white rounded-[2.5rem] border border-stone-200 p-8 shadow-sm">
+                <h2 className="text-2xl font-playfair font-bold mb-6">Post New Announcement</h2>
                 <form onSubmit={handlePostAnnouncement} className="space-y-5">
-                  <GlassField label="Title">
-                    <input value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} placeholder="Title..." style={inputStyle} />
-                  </GlassField>
-                  <GlassField label="Body">
-                    <textarea value={annBody} onChange={(e) => setAnnBody(e.target.value)} rows={4} placeholder="Write your announcement..."
-                      style={{ ...inputStyle, resize: "none" }} />
-                  </GlassField>
-                  <div className="grid md:grid-cols-2 gap-5">
-                    <GlassField label="Audience">
-                      <select value={annTarget} onChange={(e) => setAnnTarget(e.target.value)} style={inputStyle}>
-                        <option value="all" style={{ background: "#131109" }}>Everyone</option>
-                        <option value="student" style={{ background: "#131109" }}>Students Only</option>
-                        <option value="tutor" style={{ background: "#131109" }}>Tutors Only</option>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Title</label>
+                    <input
+                      type="text"
+                      value={annTitle}
+                      onChange={(e) => setAnnTitle(e.target.value)}
+                      placeholder="Announcement title..."
+                      className="w-full bg-stone-100 border-none rounded-2xl p-4 outline-none focus:ring-2 focus:ring-black transition-all"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Body</label>
+                    <textarea
+                      value={annBody}
+                      onChange={(e) => setAnnBody(e.target.value)}
+                      rows={4}
+                      placeholder="Write your announcement here..."
+                      className="w-full bg-stone-100 border-none rounded-2xl p-4 outline-none focus:ring-2 focus:ring-black transition-all resize-none"
+                    />
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Audience</label>
+                      <select
+                        value={annTarget}
+                        onChange={(e) => setAnnTarget(e.target.value)}
+                        className="w-full bg-stone-100 border-none rounded-2xl p-4 outline-none focus:ring-2 focus:ring-black transition-all"
+                      >
+                        <option value="all">Everyone</option>
+                        <option value="student">Students Only</option>
+                        <option value="tutor">Tutors Only</option>
                       </select>
-                    </GlassField>
-                    <div className="flex items-center gap-3 pt-8">
-                      <input type="checkbox" id="pin" checked={annPinned} onChange={(e) => setAnnPinned(e.target.checked)}
-                        className="w-4 h-4 cursor-pointer" style={{ accentColor: "#c9943a" }} />
-                      <label htmlFor="pin" className="annotation cursor-pointer" style={{ opacity: 0.6 }}>Pin this announcement</label>
+                    </div>
+                    <div className="flex items-center gap-3 pt-6">
+                      <input
+                        type="checkbox"
+                        id="pinned"
+                        checked={annPinned}
+                        onChange={(e) => setAnnPinned(e.target.checked)}
+                        className="w-5 h-5 rounded accent-black cursor-pointer"
+                      />
+                      <label htmlFor="pinned" className="text-sm font-bold cursor-pointer">Pin this announcement</label>
                     </div>
                   </div>
-                  <button type="submit" disabled={annSaving}
-                    className="px-8 py-4 font-black text-[10px] uppercase tracking-[0.25em] disabled:opacity-50 transition-opacity hover:opacity-85"
-                    style={{ background: "#c9943a", color: "#0c0b08" }}>
-                    {annSaving ? "Posting..." : "Post Announcement →"}
+                  <button
+                    type="submit"
+                    disabled={annSaving}
+                    className="bg-black text-white px-8 py-4 rounded-2xl font-bold hover:bg-stone-900 transition-all disabled:opacity-50"
+                  >
+                    {annSaving ? "Posting..." : "Post Announcement"}
                   </button>
                 </form>
               </div>
+
+              {/* Existing announcements */}
               {announcements.length > 0 && (
                 <div className="space-y-4">
-                  <p className="annotation" style={{ opacity: 0.4 }}>Published</p>
+                  <h2 className="text-xl font-bold text-stone-700">Published Announcements</h2>
                   {announcements.map((ann) => (
-                    <div key={ann.id} className="p-6 border" style={{ borderColor: ann.pinned ? "rgba(201,148,58,0.3)" : "rgba(237,224,196,0.07)", background: "#131109" }}>
+                    <div key={ann.id} className={`bg-white rounded-3xl border p-6 shadow-sm ${ann.pinned ? "border-black" : "border-stone-200"}`}>
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex-1">
-                          <div className="flex flex-wrap gap-2 mb-3">
-                            {ann.pinned && <span className="annotation" style={{ color: "#c9943a" }}>Pinned</span>}
-                            {ann.target_role !== "all" && <span className="annotation" style={{ opacity: 0.4 }}>{ann.target_role}s only</span>}
+                          <div className="flex items-center gap-2 flex-wrap mb-2">
+                            {ann.pinned && (
+                              <span className="text-[9px] font-black uppercase bg-black text-white px-2 py-1 rounded-full">Pinned</span>
+                            )}
+                            {ann.target_role !== "all" && (
+                              <span className="text-[9px] font-black uppercase bg-stone-100 text-stone-600 px-2 py-1 rounded-full">{ann.target_role}s only</span>
+                            )}
                           </div>
-                          <p className="font-bold text-sm" style={{ color: "#ede0c4" }}>{ann.title}</p>
-                          <p className="text-sm mt-2 leading-relaxed" style={{ color: "#7a6e5f" }}>{ann.body}</p>
-                          <p className="annotation mt-3" style={{ opacity: 0.28 }}>{new Date(ann.created_at).toLocaleDateString()}</p>
+                          <h3 className="font-bold text-stone-900">{ann.title}</h3>
+                          <p className="text-sm text-stone-500 mt-1">{ann.body}</p>
+                          <p className="text-[10px] text-stone-400 mt-2">{new Date(ann.created_at).toLocaleDateString()}</p>
                         </div>
                         <div className="flex gap-2 shrink-0">
-                          <button onClick={() => handleTogglePin(ann.id, ann.pinned)} className="annotation px-3 py-2 border transition-opacity hover:opacity-70"
-                            style={{ borderColor: "rgba(237,224,196,0.12)", color: "rgba(237,224,196,0.45)" }}>
+                          <button
+                            onClick={() => handleTogglePin(ann.id, ann.pinned)}
+                            className="text-[10px] font-bold uppercase px-3 py-2 rounded-xl border border-stone-200 hover:bg-stone-50 transition"
+                          >
                             {ann.pinned ? "Unpin" : "Pin"}
                           </button>
-                          <button onClick={() => handleDeleteAnnouncement(ann.id)} className="annotation px-3 py-2 border transition-opacity hover:opacity-70"
-                            style={{ borderColor: "rgba(201,80,80,0.25)", color: "rgba(201,80,80,0.65)" }}>
+                          <button
+                            onClick={() => handleDeleteAnnouncement(ann.id)}
+                            className="text-[10px] font-bold uppercase px-3 py-2 rounded-xl border border-red-100 text-red-500 hover:bg-red-50 transition"
+                          >
                             Delete
                           </button>
                         </div>
@@ -357,26 +438,29 @@ export default function LeadershipDashboard() {
 
           {view === "grant" && isMaster && (
             <div className="space-y-8">
-              <PageHeader title="Grant Leadership" sub="Search your team and promote someone to leadership." />
-              <div className="p-8 border" style={{ borderColor: "rgba(237,224,196,0.08)", background: "#131109" }}>
-                <div className="flex gap-4">
-                  <input value={grantQuery} onChange={(e) => setGrantQuery(e.target.value)} placeholder="Search by full name"
-                    style={{ ...inputStyle, flex: 1 }} />
+              <div className="bg-white rounded-[2.5rem] border border-stone-200 p-10 shadow-sm">
+                <h1 className="text-4xl font-playfair font-bold">Grant Leadership Access</h1>
+                <p className="text-stone-500 mt-2">Search your team and promote someone to leadership.</p>
+              </div>
+              <div className="bg-white rounded-[2.5rem] border border-stone-200 p-8 shadow-sm">
+                <div className="grid gap-4 md:grid-cols-[1fr_auto] items-end">
+                  <input type="text" value={grantQuery} onChange={(e) => setGrantQuery(e.target.value)}
+                    placeholder="Search by full name"
+                    className="w-full bg-stone-100 border border-stone-200 rounded-2xl p-4 outline-none focus:ring-2 focus:ring-black transition-all" />
                   <button onClick={handleGrantLeadership} disabled={grantLoading}
-                    className="px-7 py-3 font-black text-[10px] uppercase tracking-[0.25em] disabled:opacity-50 transition-opacity hover:opacity-85 shrink-0"
-                    style={{ background: "#c9943a", color: "#0c0b08" }}>
-                    {grantLoading ? "Searching..." : "Find →"}
+                    className="bg-black text-white px-6 py-4 rounded-2xl font-bold hover:bg-stone-900 transition-all disabled:opacity-50">
+                    {grantLoading ? "Searching..." : "Find User"}
                   </button>
                 </div>
                 {matchingProfiles.length > 1 && (
-                  <div className="mt-6 space-y-3">
-                    <p className="annotation" style={{ opacity: 0.4 }}>Select a user to promote:</p>
+                  <div className="mt-6 space-y-4">
+                    <p className="text-sm text-stone-500">Select a user to promote:</p>
                     {matchingProfiles.map((u) => (
-                      <div key={u.id} className="flex items-center justify-between gap-4 py-4 border-b" style={{ borderColor: "rgba(237,224,196,0.07)" }}>
-                        <p className="font-bold text-sm" style={{ color: "#ede0c4" }}>{u.full_name}</p>
+                      <div key={u.id} className="flex items-center justify-between gap-4 bg-stone-50 p-4 rounded-2xl border border-stone-200">
+                        <p className="font-bold">{u.full_name}</p>
                         <button onClick={() => promoteProfile(u.id, u.full_name)}
-                          className="annotation px-5 py-2 transition-opacity hover:opacity-80" style={{ color: "#c9943a" }}>
-                          Promote →
+                          className="bg-black text-white px-6 py-3 rounded-2xl font-bold hover:bg-stone-900 transition-all">
+                          Promote
                         </button>
                       </div>
                     ))}
@@ -385,9 +469,31 @@ export default function LeadershipDashboard() {
               </div>
             </div>
           )}
-
         </div>
       </main>
+    </div>
+  );
+}
+
+function SidebarBtn({ label, active, onClick, count }: any) {
+  return (
+    <button onClick={onClick}
+      className={`w-full flex items-center justify-between p-4 rounded-2xl transition-all ${
+        active ? "bg-stone-100 text-black" : "text-stone-400 hover:bg-stone-50"
+      }`}>
+      <span className="text-[11px] font-bold uppercase tracking-widest">{label}</span>
+      {count != null && count > 0 && (
+        <span className="bg-black text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full font-bold">{count}</span>
+      )}
+    </button>
+  );
+}
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-white rounded-[2.5rem] border border-stone-200 p-8 shadow-sm">
+      <p className="text-xs uppercase tracking-[0.3em] font-bold text-stone-400">{label}</p>
+      <p className="text-2xl font-playfair font-bold mt-4">{value}</p>
     </div>
   );
 }

@@ -2,12 +2,21 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
 export default function MyLearning({ profile }: any) {
+  const [mentors, setMentors] = useState<any[]>([]);
   const [stats, setStats] = useState({ sessionsAttended: 0, hoursLearned: 0, loading: true });
 
   useEffect(() => {
     async function fetchLearningStats() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { setStats({ sessionsAttended: 0, hoursLearned: 0, loading: false }); return; }
+
+      supabase
+        .from("requests")
+        .select("id, subject, meeting_date, tutor:profiles!requests_tutor_id_fkey(full_name)")
+        .eq("student_id", session.user.id)
+        .in("status", ["accepted", "scheduled"])
+        .order("meeting_date", { ascending: true })
+        .then(({ data }) => setMentors(data ?? []));
 
       const { data, error } = await supabase
         .from("hours_logs")
@@ -22,66 +31,45 @@ export default function MyLearning({ profile }: any) {
     fetchLearningStats();
   }, [profile]);
 
-  const firstName = profile?.full_name?.split(" ")[0] ?? "there";
-  const subject = profile?.subjects?.[0] || null;
-
   return (
-    <div className="space-y-12">
-      {/* Lead — no header chrome, just the text */}
-      <div>
-        <h1 className="font-playfair font-bold leading-tight" style={{ fontSize: "clamp(2.4rem,5vw,4rem)", color: "#ede0c4" }}>
-          Ready to study,
+    <div className="space-y-10">
+      <header>
+        <h1 className="text-5xl font-playfair font-medium">
+          Ready to study, <span className="italic">{profile?.full_name?.split(" ")[0]}?</span>
         </h1>
-        <h1 className="font-playfair font-bold leading-tight italic" style={{ fontSize: "clamp(2.4rem,5vw,4rem)", color: "#c9943a" }}>
-          {firstName}?
-        </h1>
-        {subject && (
-          <p className="annotation mt-4" style={{ color: "#c9943a", opacity: 0.6 }}>
-            Currently studying: {subject}
-          </p>
-        )}
-      </div>
+      </header>
 
-      {/* Stats — unequal to create visual hierarchy */}
-      <div className="flex flex-col md:flex-row gap-0" style={{ border: "1px solid rgba(237,224,196,0.08)" }}>
-        <div className="p-8 md:p-10 flex-1" style={{ background: "#131109", borderRight: "1px solid rgba(237,224,196,0.06)" }}>
-          <p className="annotation mb-3" style={{ opacity: 0.35 }}>Hours learned</p>
-          <p className="font-playfair font-bold leading-none" style={{ fontSize: "clamp(3.5rem,8vw,6rem)", color: "#ede0c4" }}>
-            {stats.loading ? <span style={{ opacity: 0.2 }}>—</span> : stats.hoursLearned.toFixed(1)}
-          </p>
-          <p className="annotation mt-2" style={{ color: "#c9943a", opacity: 0.5 }}>total hours</p>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white p-8 rounded-[2rem] border border-stone-200">
+          <p className="text-[9px] font-black uppercase text-stone-400 mb-2">Sessions Attended</p>
+          <p className="text-4xl font-playfair font-bold">{stats.loading ? "..." : stats.sessionsAttended}</p>
         </div>
-        <div className="p-8 flex-shrink-0" style={{ background: "transparent" }}>
-          <p className="annotation mb-3" style={{ opacity: 0.35 }}>Sessions attended</p>
-          <p className="font-playfair font-bold text-4xl" style={{ color: "#ede0c4" }}>
-            {stats.loading ? "—" : stats.sessionsAttended}
-          </p>
+        <div className="bg-white p-8 rounded-[2rem] border border-stone-200">
+          <p className="text-[9px] font-black uppercase text-stone-400 mb-2">Hours Learned</p>
+          <p className="text-4xl font-playfair font-bold">{stats.loading ? "..." : stats.hoursLearned.toFixed(1)}</p>
+        </div>
+        <div className="bg-white p-8 rounded-[2rem] border border-stone-200">
+          <p className="text-[9px] font-black uppercase text-stone-400 mb-2">Subject Focus</p>
+          <p className="text-4xl font-playfair font-bold">{profile?.subjects?.[0] || "General"}</p>
         </div>
       </div>
 
-      {/* Mentors list — no card, just ruled lines */}
-      <div>
-        <p className="annotation mb-5" style={{ opacity: 0.3 }}>Current Mentors</p>
-        {(profile?.mentors?.length ?? 0) === 0 ? (
-          <p className="text-sm" style={{ color: "rgba(237,224,196,0.3)" }}>
-            No active mentors yet.{" "}
-            <span style={{ color: "#c9943a" }}>Find a mentor →</span>
-          </p>
-        ) : (
-          <div style={{ borderTop: "1px solid rgba(237,224,196,0.07)" }}>
-            {profile.mentors.map((mentor: any, i: number) => (
-              <div
-                key={i}
-                className="flex justify-between items-baseline py-4"
-                style={{ borderBottom: "1px solid rgba(237,224,196,0.06)" }}
-              >
-                <p className="font-playfair font-bold text-lg" style={{ color: "#ede0c4" }}>{mentor.name}</p>
-                <p className="text-xs" style={{ color: "#7a6e5f" }}>{mentor.subject} · {mentor.schedule}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <section className="bg-white rounded-[2.5rem] p-10 border border-stone-100">
+        <h3 className="text-2xl font-playfair font-bold mb-8">Current Mentors</h3>
+        <div className="space-y-4">
+          {mentors.map((m) => (
+            <div key={m.id} className="flex justify-between items-center p-6 bg-stone-50 rounded-3xl">
+              <p className="font-bold">{m.tutor?.full_name}</p>
+              <p className="text-stone-400 text-sm">
+                {m.subject} • {m.meeting_date
+                  ? new Date(m.meeting_date).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })
+                  : "Pick a time"}
+              </p>
+            </div>
+          ))}
+          {mentors.length === 0 && <p className="text-stone-400 text-sm">No mentors yet. Find one under "Find a Tutor".</p>}
+        </div>
+      </section>
     </div>
   );
 }

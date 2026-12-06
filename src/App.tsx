@@ -11,7 +11,8 @@ import LeadershipDashboard from "./pages/LeadershipDashboard";
 import MasterDashboard from "./pages/MasterDashboard";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
-import SmoothScroll from "./components/SmoothScroll";
+import DemoNotice from "./components/DemoNotice";
+import { isDemo } from "./lib/demo";
 
 function App() {
   const location = useLocation();
@@ -19,7 +20,6 @@ function App() {
 
   return (
     <>
-      <SmoothScroll />
       <Navbar />
 
       <Routes>
@@ -36,6 +36,7 @@ function App() {
 
       <Toaster position="top-right" />
       {!hideFooter && <Footer />}
+      {isDemo && <DemoNotice />}
     </>
   );
 }

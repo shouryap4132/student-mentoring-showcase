@@ -63,65 +63,55 @@ export default function TutorOverview({ profile }: any) {
   const formatMeetingDate = (dateString: string) =>
     new Date(dateString).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-  const firstName = profile?.full_name?.split(" ")[0] ?? "there";
-
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-10">
-      {/* Asymmetric hero — giant hours stat dominates left, greeting right */}
-      <div className="flex flex-col md:flex-row md:items-end gap-8 pb-8 border-b" style={{ borderColor: "rgba(237,224,196,0.07)" }}>
-        <div className="flex-1">
-          <p className="font-playfair font-bold leading-none" style={{ fontSize: "clamp(5rem,12vw,10rem)", color: "#ede0c4", opacity: loading ? 0.2 : 1 }}>
-            {loading ? "—" : metrics.volunteeredHours}
-          </p>
-          <p className="annotation mt-2" style={{ color: "#c9943a" }}>Hours volunteered</p>
+      <section>
+        <div className="flex items-center gap-3 mb-2">
+          <span className="h-px w-8 bg-stone-300"></span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-stone-400">Dashboard Overview</span>
         </div>
-        <div className="md:text-right pb-2">
-          <p className="font-playfair text-2xl" style={{ color: "rgba(237,224,196,0.55)" }}>
-            Good work,{" "}
-            <span className="italic" style={{ color: "#ede0c4" }}>{firstName}.</span>
-          </p>
-          {nextMeeting ? (
-            <div className="mt-3">
-              <p className="annotation" style={{ opacity: 0.35 }}>Next session</p>
-              <p className="font-bold text-sm mt-1" style={{ color: "#c9943a" }}>{formatMeetingDate(nextMeeting.meeting_date)}</p>
-              <p className="text-xs" style={{ color: "#7a6e5f" }}>with {nextMeeting.student?.full_name}</p>
-            </div>
-          ) : (
-            <p className="text-sm italic mt-3" style={{ color: "rgba(237,224,196,0.25)" }}>No upcoming sessions.</p>
-          )}
-        </div>
+        <h1 className="text-4xl font-playfair">Impact Summary</h1>
+      </section>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <MetricCard label="Total Volunteered" value={`${metrics.volunteeredHours} hrs`} sub="Lifetime impact" />
+        <MetricCard label="Student Rating" value={metrics.rating.toFixed(1)} sub="Based on student feedback" />
+        <MetricCard label="Active Mentees" value={metrics.activeMentees.toString()} sub="Currently mentoring" />
       </div>
 
-      {/* Secondary stats as a horizontal strip — no equal cards */}
-      <div className="flex gap-0" style={{ border: "1px solid rgba(237,224,196,0.08)" }}>
-        {[
-          { label: "Student Rating", value: loading ? "—" : metrics.rating.toFixed(1), unit: "/ 5.0" },
-          { label: "Active Mentees", value: loading ? "—" : metrics.activeMentees.toString(), unit: "students" },
-        ].map(({ label, value, unit }, i) => (
-          <div
-            key={label}
-            className="flex-1 p-6"
-            style={{
-              background: "#131109",
-              borderRight: i === 0 ? "1px solid rgba(237,224,196,0.08)" : "none",
-            }}
-          >
-            <p className="annotation mb-2" style={{ opacity: 0.35 }}>{label}</p>
-            <p className="font-playfair font-bold text-3xl" style={{ color: "#ede0c4" }}>
-              {value}
-              <span className="text-sm font-normal ml-2" style={{ color: "#c9943a" }}>{unit}</span>
-            </p>
+      <div className="bg-white p-10 rounded-[2.5rem] border border-stone-200 shadow-sm">
+        <h3 className="text-xl font-playfair font-bold mb-6">Today's Focus</h3>
+        <div className="flex flex-col md:flex-row gap-8 items-center justify-between">
+          <div className="space-y-2 text-center md:text-left">
+            <p className="text-stone-500 text-sm italic font-medium">"Teaching is the highest form of understanding."</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-stone-300">— Aristotle</p>
           </div>
-        ))}
-      </div>
-
-      {/* Quote — no card, just left-bordered type */}
-      <div className="pl-6" style={{ borderLeft: "2px solid rgba(201,148,58,0.2)" }}>
-        <p className="font-playfair italic text-lg leading-relaxed" style={{ color: "rgba(237,224,196,0.5)" }}>
-          "Teaching is the highest form of understanding."
-        </p>
-        <p className="annotation mt-3" style={{ color: "#c9943a", opacity: 0.6 }}>— Aristotle</p>
+          <div className="h-12 w-px bg-stone-100 hidden md:block"></div>
+          <div className="text-center md:text-right">
+            <p className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-1">Next Session</p>
+            {loading ? (
+              <p className="text-stone-300 animate-pulse font-bold">Syncing...</p>
+            ) : nextMeeting ? (
+              <div>
+                <p className="font-bold text-lg text-black">{formatMeetingDate(nextMeeting.meeting_date)}</p>
+                <p className="text-xs font-medium text-stone-500">with {nextMeeting.student?.full_name}</p>
+              </div>
+            ) : (
+              <p className="font-bold text-lg text-stone-300 italic">No sessions booked</p>
+            )}
+          </div>
+        </div>
       </div>
     </motion.div>
+  );
+}
+
+function MetricCard({ label, value, sub }: any) {
+  return (
+    <div className="bg-white p-8 rounded-[2rem] border border-stone-100 shadow-sm">
+      <p className="text-[9px] font-black uppercase tracking-[0.2em] text-stone-400 mb-3">{label}</p>
+      <p className="text-4xl font-playfair font-bold text-stone-800">{value}</p>
+      <p className="text-[10px] text-stone-500 font-medium mt-2">{sub}</p>
+    </div>
   );
 }

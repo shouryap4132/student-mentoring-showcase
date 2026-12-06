@@ -1,1 +1,5 @@
-{"rewrites": [{"source": "/(.*)", "destination": "/"}]}
+{
+  "buildCommand": "npm run build:demo",
+  "crons": [{ "path": "/api/refresh", "schedule": "0 12 * * *" }],
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/" }]
+}

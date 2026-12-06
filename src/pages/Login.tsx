@@ -1,108 +1,147 @@
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import { motion, type Variants } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "../lib/supabase";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
+import { demoAccounts, demoPassword, isDemo } from "../lib/demo";
+
+const containerVariants: Variants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } },
+};
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
 
+  // Redirect once the auth context confirms a logged-in user.
+  // This runs whether they just signed in OR already had a session —
+  // so clicking "Dashboard" while logged in also works.
   useEffect(() => {
     if (authLoading || !user) return;
-    supabase.from("profiles").select("role, roles").eq("id", user.id).maybeSingle().then(({ data }) => {
-      const role = data?.role;
-      const arr: string[] = data?.roles ?? [];
-      if (role === "master" || arr.includes("master")) navigate("/masterdashboard", { replace: true });
-      else if (role === "leadership" || arr.includes("leadership")) navigate("/leadership", { replace: true });
-      else if (role === "tutor" || arr.includes("tutor")) navigate("/tutordashboard", { replace: true });
-      else navigate("/studentdashboard", { replace: true });
-    });
+
+    supabase
+      .from("profiles")
+      .select("role, roles")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data: profile }) => {
+        const role = profile?.role;
+        const rolesArr: string[] = profile?.roles ?? [];
+
+        if (role === "master" || rolesArr.includes("master")) {
+          navigate("/masterdashboard", { replace: true });
+        } else if (role === "leadership" || rolesArr.includes("leadership")) {
+          navigate("/leadership", { replace: true });
+        } else if (role === "tutor" || rolesArr.includes("tutor")) {
+          navigate("/tutordashboard", { replace: true });
+        } else {
+          navigate("/studentdashboard", { replace: true });
+        }
+      });
   }, [user, authLoading, navigate]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) { toast.error(error.message); setSubmitting(false); }
+    await signIn(email, password);
   };
 
+  const signIn = async (email: string, password: string) => {
+    if (loading) return;
+    setLoading(true);
+
+    // Moves the sample dates to today before the dashboard reads them.
+    if (isDemo) await supabase.rpc("refresh_demo");
+
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+    if (error) {
+      toast.error(error.message);
+      setLoading(false);
+    }
+    // On success: do NOT navigate here.
+    // The onAuthStateChange event updates AuthProvider's user,
+    // which triggers the useEffect above to redirect correctly.
+  };
+
+  // Show a spinner while checking existing session
   if (authLoading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: "#0c0b08" }}>
-      <div className="w-6 h-6 rounded-full border border-t-transparent animate-spin" style={{ borderColor: "rgba(201,148,58,0.5)", borderTopColor: "#c9943a" }} />
+    <div className="min-h-screen flex items-center justify-center bg-stone-50">
+      <div className="w-8 h-8 border-2 border-stone-200 border-t-black rounded-full animate-spin" />
     </div>
   );
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-6 pt-16" style={{ background: "#0c0b08" }}>
-      <motion.div
-        initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }}
-        className="w-full max-w-md"
-      >
-        {/* Annotation */}
-        <div className="flex items-center gap-4 mb-8">
-          <span className="annotation">Sign in</span>
-          <span className="flex-1 h-px" style={{ background: "rgba(237,224,196,0.08)" }} />
+    <motion.main
+      initial="hidden"
+      animate="visible"
+      variants={containerVariants}
+      className="min-h-screen bg-stone-50 flex items-center justify-center px-6"
+    >
+      <div className="max-w-md w-full">
+        <div className="text-center mb-10">
+          <h1 className="text-4xl font-playfair mb-3 font-medium">Welcome back.</h1>
+          <p className="text-stone-500 font-satoshi font-medium">{isDemo ? "Pick a role to see its dashboard." : "Sign in to your learning community."}</p>
         </div>
 
-        <h1 className="font-playfair font-bold mb-10 leading-tight" style={{ fontSize: "clamp(2.2rem, 5vw, 3.5rem)", color: "#ede0c4" }}>
-          Welcome<br /><span className="italic" style={{ color: "#c9943a" }}>back.</span>
-        </h1>
-
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div className="space-y-2">
-            <label className="annotation">Email address</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-              placeholder="alex@school.edu" required
-              className="w-full px-4 py-3.5 text-sm font-satoshi outline-none transition-colors"
-              style={{
-                background: "rgba(237,224,196,0.04)",
-                border: "1px solid rgba(237,224,196,0.10)",
-                color: "#ede0c4",
-              }}
-              onFocus={(e) => (e.target.style.borderColor = "rgba(201,148,58,0.4)")}
-              onBlur={(e) => (e.target.style.borderColor = "rgba(237,224,196,0.10)")}
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="annotation">Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••" required
-              className="w-full px-4 py-3.5 text-sm font-satoshi outline-none transition-colors"
-              style={{
-                background: "rgba(237,224,196,0.04)",
-                border: "1px solid rgba(237,224,196,0.10)",
-                color: "#ede0c4",
-              }}
-              onFocus={(e) => (e.target.style.borderColor = "rgba(201,148,58,0.4)")}
-              onBlur={(e) => (e.target.style.borderColor = "rgba(237,224,196,0.10)")}
-            />
-          </div>
-
-          <div className="pt-2">
+        <div className="bg-white p-10 rounded-[2.5rem] shadow-xl border border-stone-200">
+          {isDemo ? (
+            <div className="space-y-3">
+              {demoAccounts.map(({ email, label, desc }) => (
+                <motion.button key={email} type="button" disabled={loading}
+                  whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }}
+                  onClick={() => signIn(email, demoPassword)}
+                  className="w-full p-5 text-left bg-stone-100 hover:bg-stone-200 rounded-2xl font-satoshi transition-colors disabled:opacity-50">
+                  <span className="block font-bold">{label}</span>
+                  <span className="block text-sm text-stone-500 mt-0.5">{desc}</span>
+                </motion.button>
+              ))}
+            </div>
+          ) : (
+          <>
+          <form onSubmit={handleLogin} className="space-y-6">
+            <Field label="Email Address">
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                placeholder="alex@school.edu" required
+                className="w-full bg-stone-100 border-none rounded-xl p-4 focus:ring-2 focus:ring-black transition-all font-satoshi outline-none" />
+            </Field>
+            <Field label="Password">
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••" required
+                className="w-full bg-stone-100 border-none rounded-xl p-4 focus:ring-2 focus:ring-black transition-all font-satoshi outline-none" />
+            </Field>
             <motion.button
-              type="submit" disabled={submitting}
-              whileHover={{ opacity: 0.88 }} whileTap={{ scale: 0.98 }}
-              className="w-full py-4 font-black text-[10px] uppercase tracking-[0.3em] disabled:opacity-50 transition-opacity"
-              style={{ background: "#c9943a", color: "#0c0b08" }}
+              whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }}
+              disabled={loading} type="submit"
+              className="w-full py-4 bg-black text-white rounded-2xl font-bold font-satoshi mt-4 disabled:bg-stone-400 shadow-lg shadow-stone-200/50"
             >
-              {submitting ? "Verifying..." : "Sign in →"}
+              {loading ? "Verifying..." : "Sign In"}
             </motion.button>
-          </div>
-        </form>
+          </form>
 
-        <div className="mt-10 pt-8 border-t flex items-center justify-between" style={{ borderColor: "rgba(237,224,196,0.08)" }}>
-          <span className="annotation" style={{ opacity: 0.4 }}>New here?</span>
-          <Link to="/signup" className="annotation transition-opacity hover:opacity-80" style={{ color: "#c9943a" }}>
-            Create an account →
-          </Link>
+          <div className="mt-8 text-center border-t border-stone-100 pt-8">
+            <p className="text-sm text-stone-400 font-satoshi font-medium">
+              New here?{" "}
+              <Link to="/signup" className="text-black font-bold hover:underline">Create an account</Link>
+            </p>
+          </div>
+          </>
+          )}
         </div>
-      </motion.div>
+      </div>
+    </motion.main>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="font-satoshi font-bold text-[10px] uppercase tracking-widest text-stone-400">{label}</label>
+      {children}
     </div>
   );
 }

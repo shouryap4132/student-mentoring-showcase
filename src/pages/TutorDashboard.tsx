@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../auth/AuthProvider";
-import { Sidebar } from "./StudentDashboard";
 import TutorOverview from "../features/tutor/TutorOverview";
 import UpcomingSessions from "../features/tutor/UpcomingSessions";
 import StudentRequests from "../features/tutor/StudentRequests";
@@ -22,103 +21,200 @@ export default function TutorDashboard() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
 
-  const fetchCount = async (uid: string) => {
-    const { count } = await supabase.from("requests").select("*", { count: "exact", head: true }).eq("tutor_id", uid).eq("status", "pending");
+  const fetchCount = async (userId: string) => {
+    const { count } = await supabase
+      .from("requests")
+      .select("*", { count: "exact", head: true })
+      .eq("tutor_id", userId)
+      .eq("status", "pending");
     setRequestCount(count ?? 0);
   };
 
   const fetchUnreadCount = async (uid: string) => {
-    const { data: convos } = await supabase.from("conversations").select("id").or(`participant1_id.eq.${uid},participant2_id.eq.${uid}`);
+    const { data: convos } = await supabase
+      .from("conversations")
+      .select("id")
+      .or(`participant1_id.eq.${uid},participant2_id.eq.${uid}`);
+
     if (!convos?.length) { setUnreadMsgCount(0); return; }
-    const { count } = await supabase.from("messages").select("*", { count: "exact", head: true })
-      .in("conversation_id", convos.map((c: any) => c.id)).neq("sender_id", uid).eq("read", false);
+
+    const convoIds = convos.map((c: any) => c.id);
+    const { count } = await supabase
+      .from("messages")
+      .select("*", { count: "exact", head: true })
+      .in("conversation_id", convoIds)
+      .neq("sender_id", uid)
+      .eq("read", false);
+
     setUnreadMsgCount(count ?? 0);
   };
 
   useEffect(() => {
     if (authLoading) return;
+
     async function load() {
-      if (!user) { navigate("/login", { replace: true }); return; }
-      const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
-      if (!data) { toast.error("Could not load profile."); setLoading(false); return; }
-      const role = data.role; const arr: string[] = data.roles ?? [];
-      if (!(role === "tutor" || role === "master" || role === "leadership" || arr.includes("tutor") || arr.includes("master") || arr.includes("leadership"))) {
-        navigate("/studentdashboard", { replace: true }); return;
+      if (!user) {
+        navigate("/login", { replace: true });
+        return;
       }
-      setProfile(data); setLoading(false);
+
+      const { data } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (!data) {
+        toast.error("Could not load your profile. Please sign out and try again.");
+        setLoading(false);
+        return;
+      }
+
+      const role = data.role;
+      const rolesArr: string[] = data.roles ?? [];
+      const isTutor      = role === "tutor"      || rolesArr.includes("tutor");
+      const isMaster     = role === "master"     || rolesArr.includes("master");
+      const isLeadership = role === "leadership" || rolesArr.includes("leadership");
+      const isAllowed    = isTutor || isMaster || isLeadership;
+
+      if (!isAllowed) {
+        navigate("/studentdashboard", { replace: true });
+        return;
+      }
+
+      setProfile(data);
+      setLoading(false);
+
       fetchUnreadCount(user.id);
-      const msgCh = supabase.channel("tutor-msgs-unread")
-        .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => fetchUnreadCount(user.id))
+
+      const msgChannel = supabase
+        .channel("tutor-msgs-unread")
+        .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => {
+          fetchUnreadCount(user.id);
+        })
         .subscribe();
-      if (role === "tutor" || role === "master" || arr.includes("tutor") || arr.includes("master")) {
+
+      if (isTutor || isMaster) {
         fetchCount(user.id);
-        const reqCh = supabase.channel("tutor-requests-count")
-          .on("postgres_changes", { event: "*", schema: "public", table: "requests", filter: `tutor_id=eq.${user.id}` }, () => fetchCount(user.id))
+        const requestsChannel = supabase
+          .channel("tutor-requests-count")
+          .on("postgres_changes",
+            { event: "*", schema: "public", table: "requests", filter: `tutor_id=eq.${user.id}` },
+            () => fetchCount(user.id))
           .subscribe();
-        return () => { supabase.removeChannel(msgCh); supabase.removeChannel(reqCh); };
+
+        return () => {
+          supabase.removeChannel(msgChannel);
+          supabase.removeChannel(requestsChannel);
+        };
       }
-      return () => { supabase.removeChannel(msgCh); };
+
+      return () => { supabase.removeChannel(msgChannel); };
     }
+
     load();
   }, [navigate, user, authLoading]);
 
-  useEffect(() => { if (view === "messages") setUnreadMsgCount(0); }, [view]);
+  // Clear unread badge when switching to messages view
+  useEffect(() => {
+    if (view === "messages") setUnreadMsgCount(0);
+  }, [view]);
 
   if (loading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: "#0c0b08" }}>
-      <div className="w-6 h-6 rounded-full border animate-spin" style={{ borderColor: "rgba(201,148,58,0.3)", borderTopColor: "#c9943a" }} />
+    <div className="min-h-screen flex items-center justify-center bg-stone-50">
+      <div className="w-8 h-8 border-2 border-stone-200 border-t-black rounded-full animate-spin" />
     </div>
   );
 
-  const role = profile?.role; const arr: string[] = profile?.roles ?? [];
-  const isTutor = role === "tutor" || arr.includes("tutor");
-  const isMaster = role === "master" || arr.includes("master");
-  const isLeadership = role === "leadership" || arr.includes("leadership");
-  const roleLabel = isMaster ? "Master Admin" : isLeadership ? "Leadership" : "Tutor";
-
-  const sidebarItems = [
-    { key: "overview",  label: "Overview" },
-    ...(isTutor || isMaster ? [
-      { key: "sessions",  label: "Upcoming Sessions" },
-      { key: "hours",     label: "Log Hours" },
-      { key: "requests",  label: "Student Requests" },
-      { key: "messages",  label: "Messages" },
-      { key: "resources", label: "Resource Library" },
-      { key: "notices",   label: "Notices" },
-      { key: "settings",  label: "Volunteer Settings" },
-    ] : []),
-    ...(isMaster || isLeadership ? [{ key: "_leadership", label: "Leadership Dashboard" }] : []),
-    ...(isMaster ? [{ key: "_master", label: "Master Dashboard" }] : []),
-  ];
-
-  const handleSelect = (key: string) => {
-    if (key === "_leadership") { navigate("/leadership"); return; }
-    if (key === "_master") { navigate("/masterdashboard"); return; }
-    setView(key);
-  };
+  const role = profile?.role;
+  const rolesArr: string[] = profile?.roles ?? [];
+  const isTutor      = role === "tutor"      || rolesArr.includes("tutor");
+  const isMaster     = role === "master"     || rolesArr.includes("master");
+  const isLeadership = role === "leadership" || rolesArr.includes("leadership");
+  const roleLabel    = isMaster ? "Master Admin" : isLeadership ? "Leadership" : "Tutor";
 
   const renderView = () => {
     switch (view) {
-      case "overview":  return <TutorOverview profile={profile} />;
-      case "sessions":  return <UpcomingSessions />;
-      case "requests":  return <StudentRequests />;
-      case "hours":     return <LogHours />;
-      case "messages":  return <Messaging />;
-      case "resources": return <ResourceLibrary />;
-      case "notices":   return <AnnouncementsView />;
-      case "settings":  return <VolunteerSettings profile={profile} setProfile={setProfile} />;
-      default:          return <TutorOverview profile={profile} />;
+      case "overview":      return <TutorOverview profile={profile} />;
+      case "sessions":      return <UpcomingSessions />;
+      case "requests":      return <StudentRequests />;
+      case "hours":         return <LogHours />;
+      case "messages":      return <Messaging />;
+      case "resources":     return <ResourceLibrary />;
+      case "notices":       return <AnnouncementsView />;
+      case "settings":      return <VolunteerSettings profile={profile} setProfile={setProfile} />;
+      default:              return <TutorOverview profile={profile} />;
     }
   };
 
   return (
-    <div className="flex min-h-screen font-satoshi pt-16" style={{ background: "#0c0b08" }}>
-      <Sidebar title={roleLabel} name={profile?.full_name}
-        items={sidebarItems} activeKey={view} onSelect={handleSelect}
-        badges={{ requests: requestCount, messages: unreadMsgCount }}
-        onSignOut={async () => { await supabase.auth.signOut(); navigate("/"); }}
-      />
-      <main className="flex-1 lg:ml-64 p-8 md:p-12">{renderView()}</main>
+    <div className="flex min-h-screen bg-stone-50 pt-24">
+      <aside className="w-72 border-r border-stone-200 p-8 hidden lg:flex flex-col bg-white fixed h-full left-0 top-0 pt-32 shadow-sm">
+        <div className="mb-10 px-2">
+          <h2 className="text-xl font-playfair font-bold">{profile?.full_name}</h2>
+          <p className="text-[10px] text-stone-400 uppercase tracking-widest mt-1">{roleLabel}</p>
+        </div>
+
+        <nav className="space-y-1 flex-1">
+          <SidebarBtn label="Overview" active={view === "overview"} onClick={() => setView("overview")} />
+
+          {(isTutor || isMaster) && (
+            <>
+              <SidebarBtn label="Upcoming Sessions"  active={view === "sessions"} onClick={() => setView("sessions")} />
+              <SidebarBtn label="Log Hours"           active={view === "hours"}    onClick={() => setView("hours")} />
+              <SidebarBtn
+                label="Student Requests"
+                active={view === "requests"}
+                onClick={() => setView("requests")}
+                count={requestCount > 0 ? requestCount : null}
+              />
+              <SidebarBtn
+                label="Messages"
+                active={view === "messages"}
+                onClick={() => setView("messages")}
+                count={unreadMsgCount > 0 ? unreadMsgCount : null}
+              />
+              <SidebarBtn label="Resource Library"   active={view === "resources"} onClick={() => setView("resources")} />
+              <SidebarBtn label="Notices"             active={view === "notices"}   onClick={() => setView("notices")} />
+              <SidebarBtn label="Volunteer Settings"  active={view === "settings"}  onClick={() => setView("settings")} />
+            </>
+          )}
+
+          {(isMaster || isLeadership) && (
+            <SidebarBtn label="Leadership Dashboard" active={false} onClick={() => navigate("/leadership")} />
+          )}
+          {isMaster && (
+            <SidebarBtn label="Master Dashboard" active={false} onClick={() => navigate("/masterdashboard")} />
+          )}
+        </nav>
+
+        <button
+          onClick={async () => { await supabase.auth.signOut({ scope: "local" }); navigate("/"); }}
+          className="text-xs font-bold uppercase tracking-widest text-stone-400 hover:text-black transition-all p-4 text-left"
+        >
+          Sign Out
+        </button>
+      </aside>
+
+      <main className="flex-1 lg:ml-72 p-8 md:p-12">{renderView()}</main>
     </div>
+  );
+}
+
+function SidebarBtn({ label, active, onClick, count }: any) {
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full flex items-center justify-between p-4 rounded-2xl transition-all ${
+        active ? "bg-stone-100 text-black" : "text-stone-400 hover:bg-stone-50"
+      }`}
+    >
+      <span className="text-[11px] font-bold uppercase tracking-widest">{label}</span>
+      {count != null && count > 0 && (
+        <span className="bg-black text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full font-bold">
+          {count > 9 ? "9+" : count}
+        </span>
+      )}
+    </button>
   );
 }

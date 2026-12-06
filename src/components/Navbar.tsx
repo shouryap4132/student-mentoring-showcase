@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { useScroll } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../auth/AuthProvider";
+import { isDemo } from "../lib/demo";
 
 function Navbar() {
   const { scrollY } = useScroll();
@@ -13,47 +14,66 @@ function Navbar() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  const navbarContent = ["Home", "About", "Contact"];
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  useEffect(() => {
-    return scrollY.on("change", (v) => setScrolled(v > 50));
-  }, [scrollY]);
-
+  // Fetch profile roles, avatar, and notifications when user changes
   useEffect(() => {
     if (!user?.id) {
-      if (!loading) { setRoles(null); setAvatarUrl(null); setNotifications([]); }
+      if (!loading) {
+        setRoles(null);
+        setAvatarUrl(null);
+        setNotifications([]);
+      }
       return;
     }
+
     const uid = user.id;
 
     const fetchProfile = async () => {
-      const { data } = await supabase.from("profiles").select("role, roles, avatar_url").eq("id", uid).maybeSingle();
-      const r: string[] = data?.roles ?? (data?.role ? [data.role] : []);
-      setRoles(r.length ? r : null);
+      const { data } = await supabase
+        .from("profiles")
+        .select("role, roles, avatar_url")
+        .eq("id", uid)
+        .maybeSingle();
+
+      const profileRoles: string[] = data?.roles ?? (data?.role ? [data.role] : []);
+      setRoles(profileRoles.length ? profileRoles : null);
       setAvatarUrl(data?.avatar_url ?? null);
     };
 
     const fetchNotifs = async () => {
-      const { data } = await supabase.from("notifications").select("id, title, body, read, created_at, link").eq("user_id", uid).order("created_at", { ascending: false }).limit(15);
+      const { data } = await supabase
+        .from("notifications")
+        .select("id, title, body, read, created_at, link")
+        .eq("user_id", uid)
+        .order("created_at", { ascending: false })
+        .limit(15);
       setNotifications(data ?? []);
     };
 
     fetchProfile().catch(() => { setRoles(null); setAvatarUrl(null); });
     fetchNotifs();
 
-    const channel = supabase.channel("navbar-notifs")
-      .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${uid}` }, fetchNotifs)
+    const channel = supabase
+      .channel("navbar-notifs")
+      .on("postgres_changes",
+        { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${uid}` },
+        fetchNotifs)
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
   }, [user, loading]);
 
+  // Close notif dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -69,165 +89,159 @@ function Navbar() {
   };
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     navigate("/");
   };
 
-  const timeAgo = (d: string) => {
-    const m = Math.floor((Date.now() - new Date(d).getTime()) / 60000);
-    if (m < 1) return "now";
-    if (m < 60) return `${m}m ago`;
-    const h = Math.floor(m / 60);
-    if (h < 24) return `${h}h ago`;
-    return `${Math.floor(h / 24)}d ago`;
-  };
+  const width = useTransform(scrollY, [0, 50], ["100%", "90%"]);
+  const borderRadius = useTransform(scrollY, [0, 50], ["0px", "24px"]);
+  const marginTop = useTransform(scrollY, [0, 50], ["0px", "16px"]);
+  const bgPos = useTransform(scrollY, [0, 200], ["0% 50%", "100% 50%"]);
 
-  const isHome = location.pathname === "/";
+  const isHomePage = location.pathname === "/";
   const isTutor = roles?.includes("tutor");
   const isMaster = roles?.includes("master");
   const isLeadership = roles?.includes("leadership");
 
-  const navStyle: React.CSSProperties = scrolled
-    ? { background: "rgba(12, 11, 8, 0.92)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)", borderBottom: "1px solid rgba(237, 224, 196, 0.08)" }
-    : { background: "transparent" };
-
-  const DashMenu = ({ items }: { items: { label: string; to: string }[] }) => (
-    <div className="group relative">
-      <button className="annotation hover:opacity-100 transition-opacity" style={{ opacity: 0.45 }}>
-        Dashboard ▾
-      </button>
-      <div
-        className="absolute left-1/2 -translate-x-1/2 mt-3 hidden group-hover:block py-2 min-w-[200px] z-50"
-        style={{ background: "rgba(13, 11, 8, 0.97)", border: "1px solid rgba(237,224,196,0.09)", backdropFilter: "blur(20px)" }}
-      >
-        {items.map((item) => (
-          <Link key={item.to} to={item.to}
-            className="block px-5 py-3 annotation hover:opacity-100 transition-opacity"
-            style={{ opacity: 0.45 }}>
-            {item.label}
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
+  const timeAgo = (dateStr: string) => {
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return "now";
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.floor(hrs / 24)}d ago`;
+  };
 
   return (
-    <nav
-      className="fixed top-0 left-0 right-0 z-50 transition-all duration-500"
-      style={navStyle}
+    <motion.nav
+      style={{ width, borderRadius, marginTop }}
+      className="fixed top-0 left-1/2 -translate-x-1/2 z-50 grid grid-cols-3 items-center p-4 bg-stone-200/90 backdrop-blur-md text-black border border-stone-300/20 shadow-lg"
     >
-      <div className="flex items-center justify-between px-8 md:px-14 h-16">
+      <Link to="/" className="text-2xl font-playfair tracking-wider font-bold">
+        SM<span className="italic text-stone-500">.</span>
+      </Link>
 
-        {/* Logo */}
-        <Link to="/" className="font-playfair font-bold text-xl" style={{ color: "#ede0c4" }}>
-          SM<span className="italic" style={{ color: "#c9943a" }}>.</span>
-        </Link>
-
-        {/* Nav links — center */}
-        <ul className="hidden md:flex items-center gap-10">
-          {[{ label: "Home", to: "/" }, { label: "About", to: "/about" }, { label: "Contact", to: "/contact" }].map(({ label, to }) => (
-            <li key={label}>
-              <Link
-                to={to}
-                className="annotation transition-opacity"
-                style={{ opacity: location.pathname === to ? 0.9 : 0.38 }}
-              >
-                {label}
-              </Link>
-            </li>
-          ))}
-          {user && (
-            <li>
-              {isMaster ? (
-                <DashMenu items={[
-                  { label: "Master Dashboard",     to: "/masterdashboard" },
-                  { label: "Tutor Dashboard",      to: "/tutordashboard" },
-                  { label: "Leadership Dashboard", to: "/leadership" },
-                  { label: "Student Dashboard",    to: "/studentdashboard" },
-                ]} />
-              ) : isLeadership ? (
-                <DashMenu items={[
-                  { label: "Leadership Dashboard", to: "/leadership" },
-                  ...(isTutor ? [{ label: "Tutor Dashboard", to: "/tutordashboard" }] : []),
-                ]} />
-              ) : isTutor ? (
-                <Link to="/tutordashboard" className="annotation transition-opacity" style={{ opacity: 0.38 }}>Dashboard</Link>
-              ) : (
-                <Link to="/studentdashboard" className="annotation transition-opacity" style={{ opacity: 0.38 }}>Dashboard</Link>
-              )}
-            </li>
-          )}
-        </ul>
-
-        {/* Right actions */}
-        <div className="flex items-center gap-4">
-
-          {/* Notification bell */}
-          {user && (
-            <div ref={notifRef} className="relative">
-              <button onClick={handleBellClick} className="relative p-2 opacity-40 hover:opacity-80 transition-opacity" aria-label="Notifications">
-                <svg className="w-4 h-4" fill="none" stroke="#ede0c4" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-                    d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
-                {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 text-[8px] w-3.5 h-3.5 flex items-center justify-center rounded-full font-black leading-none"
-                    style={{ background: "#c9943a", color: "#0c0b08" }}>
-                    {unreadCount > 9 ? "9+" : unreadCount}
-                  </span>
-                )}
-              </button>
-
-              {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 z-50 overflow-hidden"
-                  style={{ background: "rgba(13,11,8,0.98)", border: "1px solid rgba(237,224,196,0.09)", backdropFilter: "blur(20px)" }}>
-                  <div className="px-5 py-4 border-b" style={{ borderColor: "rgba(237,224,196,0.08)" }}>
-                    <p className="annotation">Notifications</p>
-                  </div>
-                  <div className="max-h-72 overflow-y-auto divide-y" style={{ borderColor: "rgba(237,224,196,0.06)" }}>
-                    {notifications.length === 0 ? (
-                      <p className="p-6 annotation text-center" style={{ opacity: 0.35 }}>No notifications yet</p>
-                    ) : (
-                      notifications.map((n) => (
-                        <div key={n.id} className="px-5 py-4"
-                          style={{ background: n.read ? "transparent" : "rgba(201,148,58,0.05)" }}>
-                          <p className="text-sm font-bold" style={{ color: "#ede0c4" }}>{n.title}</p>
-                          <p className="text-xs mt-1 leading-relaxed" style={{ color: "#7a6e5f" }}>{n.body}</p>
-                          <p className="annotation mt-2" style={{ opacity: 0.28 }}>{timeAgo(n.created_at)}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {user ? (
-            <div className="flex items-center gap-3">
-              <Link to="/profile">
-                <img src={avatarUrl ?? "/default-avatar.png"} alt="avatar"
-                  className="w-7 h-7 rounded-full object-cover"
-                  style={{ border: "1px solid rgba(237,224,196,0.15)" }} />
-              </Link>
-              <button onClick={handleSignOut}
-                className="annotation opacity-35 hover:opacity-70 transition-opacity">
-                Sign out
-              </button>
-            </div>
-          ) : (
-            <Link to={isHome ? "/signup" : "/login"}>
-              <button
-                className="px-5 py-2 font-black text-[9px] uppercase tracking-[0.3em] transition-opacity hover:opacity-85"
-                style={{ background: "#c9943a", color: "#0c0b08" }}
-              >
-                {isHome ? "Start now" : "Sign in"}
-              </button>
+      <ul className="flex justify-center gap-8 font-satoshi font-bold uppercase text-[10px] tracking-widest">
+        {navbarContent.map((item) => (
+          <li key={item}>
+            <Link to={item === "Home" ? "/" : `/${item.toLowerCase()}`} className="hover:text-stone-500 transition">
+              {item}
             </Link>
-          )}
-        </div>
+          </li>
+        ))}
+        {user && (
+          <li className="relative">
+            {isMaster ? (
+              <div className="group inline-block">
+                <button className="text-black hover:text-stone-500 transition font-bold">Dashboard ▾</button>
+                <ul className="absolute left-1/2 -translate-x-1/2 mt-2 hidden group-hover:block bg-white border border-stone-200 rounded-2xl shadow-xl py-2 z-50 min-w-[200px]">
+                  <li><Link to="/masterdashboard" className="block px-5 py-2.5 hover:bg-stone-50 text-[10px] font-bold uppercase tracking-widest">Master Dashboard</Link></li>
+                  <li><Link to="/tutordashboard" className="block px-5 py-2.5 hover:bg-stone-50 text-[10px] font-bold uppercase tracking-widest">Tutor Dashboard</Link></li>
+                  <li><Link to="/leadership" className="block px-5 py-2.5 hover:bg-stone-50 text-[10px] font-bold uppercase tracking-widest">Leadership Dashboard</Link></li>
+                  <li><Link to="/studentdashboard" className="block px-5 py-2.5 hover:bg-stone-50 text-[10px] font-bold uppercase tracking-widest">Student Dashboard</Link></li>
+                </ul>
+              </div>
+            ) : isLeadership ? (
+              <div className="group inline-block">
+                <button className="text-black hover:text-stone-500 transition font-bold">Dashboard ▾</button>
+                <ul className="absolute left-1/2 -translate-x-1/2 mt-2 hidden group-hover:block bg-white border border-stone-200 rounded-2xl shadow-xl py-2 z-50 min-w-[200px]">
+                  <li><Link to="/leadership" className="block px-5 py-2.5 hover:bg-stone-50 text-[10px] font-bold uppercase tracking-widest">Leadership Dashboard</Link></li>
+                  {isTutor && <li><Link to="/tutordashboard" className="block px-5 py-2.5 hover:bg-stone-50 text-[10px] font-bold uppercase tracking-widest">Tutor Dashboard</Link></li>}
+                </ul>
+              </div>
+            ) : isTutor ? (
+              <Link to="/tutordashboard" className="text-black hover:text-stone-500 transition">Dashboard</Link>
+            ) : (
+              <Link to="/studentdashboard" className="text-black hover:text-stone-500 transition">Dashboard</Link>
+            )}
+          </li>
+        )}
+      </ul>
+
+      <div className="flex justify-end gap-3 items-center">
+        {user && (
+          <div ref={notifRef} className="relative">
+            <button
+              onClick={handleBellClick}
+              className="relative p-2 hover:bg-stone-300/50 rounded-xl transition-colors"
+              aria-label="Notifications"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+              </svg>
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 bg-black text-white text-[9px] w-4 h-4 flex items-center justify-center rounded-full font-bold leading-none">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </button>
+
+            {notifOpen && (
+              <div className="absolute right-0 mt-2 w-80 bg-white border border-stone-200 rounded-2xl shadow-xl z-50 overflow-hidden">
+                <div className="px-5 py-4 border-b border-stone-100">
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-700">Notifications</p>
+                </div>
+                <div className="max-h-72 overflow-y-auto divide-y divide-stone-50">
+                  {notifications.length === 0 ? (
+                    <p className="p-5 text-sm text-stone-400 text-center">No notifications yet</p>
+                  ) : (
+                    notifications.map((n) => (
+                      <div
+                        key={n.id}
+                        className={`px-5 py-4 transition-colors ${n.read ? "bg-white" : "bg-stone-50"}`}
+                      >
+                        <p className="text-sm font-bold text-stone-900 leading-snug">{n.title}</p>
+                        <p className="text-xs text-stone-500 mt-1 leading-relaxed">{n.body}</p>
+                        <p className="text-[10px] text-stone-300 mt-2">{timeAgo(n.created_at)}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {user ? (
+          <>
+            <Link to="/login" aria-label="Your dashboard" className="flex items-center gap-2">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="" className="w-8 h-8 rounded-full object-cover border border-stone-300" />
+              ) : (
+                <span className="w-8 h-8 rounded-full bg-white border border-stone-300 flex items-center justify-center text-xs font-bold uppercase">
+                  {user.email?.[0]}
+                </span>
+              )}
+            </Link>
+            <motion.button
+              onClick={handleSignOut}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              className="px-6 py-2 font-satoshi font-bold text-xs uppercase tracking-widest text-black rounded-xl border border-stone-400 hover:bg-stone-300 transition-colors"
+            >
+              Sign Out
+            </motion.button>
+          </>
+        ) : (
+          <Link to={isHomePage && !isDemo ? "/signup" : "/login"}>
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              style={{ backgroundPosition: bgPos }}
+              className="
+                px-6 py-2 font-satoshi font-bold text-xs uppercase tracking-widest text-black rounded-xl
+                bg-linear-to-r from-stone-300 via-stone-100 to-stone-300
+                bg-[length:200%_100%] transition-shadow hover:shadow-md border border-stone-300
+              "
+            >
+              {isHomePage ? "Start Now" : "Sign In"}
+            </motion.button>
+          </Link>
+        )}
       </div>
-    </nav>
+    </motion.nav>
   );
 }
 

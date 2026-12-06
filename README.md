@@ -4,7 +4,9 @@ A web platform where high school students tutor each other. Students find a tuto
 
 **Status: archived.** I built this between April and October 2026. It shut down because school club policy did not allow online meetings with students. The code stays here to show how it was designed, especially the Supabase side.
 
-![The homepage, with the headline "Learn from someone who gets it."](docs/home.png)
+![The homepage, with the headline "Modern Mentoring"](docs/home.png)
+
+![Tutor cards that slide sideways as you scroll](docs/tutors.png)
 
 ## What it does
 
@@ -49,7 +51,8 @@ There is no server of my own. The browser talks straight to Supabase, so **the d
 | [`tables.sql`](supabase/migrations/20261206000100_tables.sql) | Eight tables, with constraints and indexes |
 | [`functions.sql`](supabase/migrations/20261206000200_functions.sql) | Profile creation at sign-up, role changes, notifications |
 | [`access.sql`](supabase/migrations/20261206000300_access.sql) | Grants, row level security, storage and live updates |
-| [`access.test.js`](supabase/tests/access.test.js) | Tests that act as different users and try to break the rules |
+| [`demo`](supabase/demo) | Sample data for a public demo, and the lock that makes it read-only |
+| [`tests`](supabase/tests) | Tests that act as different users and try to break the rules |
 
 [docs/supabase.md](docs/supabase.md) explains the data model and the reasons behind each rule.
 
@@ -63,7 +66,17 @@ You need Node.js 22.13 or newer and a free [Supabase](https://supabase.com) proj
 4. Run `npm run dev` and sign up.
 5. To make yourself the master account, put your email in `supabase/make-master.sql` and run it in the SQL editor.
 
-To host it on Vercel, import the repository and add the same two variables in the project settings. `vercel.json` already sends every path to the app, so links such as `/login` work on reload.
+To host it on Vercel, import the repository, add the same two variables in the project settings, and delete `buildCommand` and `crons` from `vercel.json`. Those two lines build the demo instead.
+
+## The demo version
+
+`npm run build:demo` builds a version where visitors pick a role instead of signing up. They share four accounts with a public password, so the database refuses every change:
+
+- [`1_sample_data.sql`](supabase/demo/1_sample_data.sql) adds made-up people, requests, hours and messages. A function moves their dates forward, so the next session is always a few days away.
+- [`2_read_only.sql`](supabase/demo/2_read_only.sql) takes away every write permission and blocks new accounts and password changes.
+- [`demo.config.json`](demo.config.json) holds the address and publishable key of the demo project.
+
+To make your own, run the migrations and then these two files in a new Supabase project.
 
 ## Test the access rules
 

@@ -1,71 +1,65 @@
+import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
+import { repository } from "../lib/demo";
 
 export default function Footer() {
   return (
-    <footer className="py-16 px-8 md:px-14" style={{ background: "#0a0906", borderTop: "1px solid rgba(237,224,196,0.06)" }}>
+    <footer className="bg-stone-950 text-stone-400 py-20 px-6 md:px-10">
       <div className="max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
-
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-20">
+          
+          {/* BRAND COLUMN */}
           <div className="md:col-span-2">
-            <Link to="/" className="block font-playfair italic font-bold text-2xl mb-4" style={{ color: "#ede0c4" }}>
+            <Link to="/" className="text-white text-2xl font-playfair italic mb-6 block">
               Student Mentoring.
             </Link>
-            <p className="text-sm leading-relaxed max-w-xs" style={{ color: "rgba(237,224,196,0.35)" }}>
-              Empowering the next generation through peer-to-peer academic excellence.
+            <p className="max-w-sm text-stone-500 font-satoshi leading-relaxed">
+              Empowering the next generation through peer-to-peer academic excellence. 
               Built by students, for students.
             </p>
           </div>
 
+          {/* NAV LINKS */}
           <div>
-            <p className="annotation mb-5" style={{ opacity: 0.35 }}>Platform</p>
-            <ul className="space-y-3 text-sm">
-              {[
-                { label: "Find a Tutor", to: "/" },
-                { label: "Our Story", to: "/about" },
-                { label: "Join as a Tutor", to: "/signup" },
-                { label: "Contact Support", to: "/contact" },
-              ].map(({ label, to }) => (
-                <li key={label}>
-                  <Link to={to} className="transition-opacity hover:opacity-80" style={{ color: "rgba(237,224,196,0.4)" }}>
-                    {label}
-                  </Link>
-                </li>
-              ))}
+            <h4 className="text-white font-satoshi font-bold text-xs uppercase tracking-widest mb-6">
+              Platform
+            </h4>
+            <ul className="space-y-4 font-satoshi text-sm">
+              <li><Link to="/" className="hover:text-white transition-colors">Find a Tutor</Link></li>
+              <li><Link to="/about" className="hover:text-white transition-colors">Our Story</Link></li>
+              <li><Link to="/signup" className="hover:text-white transition-colors">Join as a Tutor</Link></li>
+              <li><Link to="/contact" className="hover:text-white transition-colors">Contact Support</Link></li>
             </ul>
           </div>
 
+          {/* SOCIAL/LEGAL */}
           <div>
-            <p className="annotation mb-5" style={{ opacity: 0.35 }}>Connect</p>
-            <ul className="space-y-3 text-sm">
-              {[
-                { label: "Built by Shourya Patel", href: "https://github.com/shouryap4132" },
-              ].map(({ label, href }) => (
-                <li key={label}>
-                  <a href={href} className="transition-opacity hover:opacity-80" style={{ color: "rgba(237,224,196,0.4)" }}>
-                    {label}
-                  </a>
-                </li>
-              ))}
+            <h4 className="text-white font-satoshi font-bold text-xs uppercase tracking-widest mb-6">
+              Connect
+            </h4>
+            <ul className="space-y-4 font-satoshi text-sm">
+              <li><a href={repository} className="hover:text-white transition-colors">Code on GitHub</a></li>
+              <li><a href="https://github.com/shouryap4132" className="hover:text-white transition-colors">Built by Shourya Patel</a></li>
             </ul>
           </div>
         </div>
 
-        <div
-          className="pt-8 flex flex-col md:flex-row justify-between items-center gap-4"
-          style={{ borderTop: "1px solid rgba(237,224,196,0.06)" }}
-        >
-          <p className="annotation" style={{ opacity: 0.2 }}>
-            Archived in October 2026. Kept online as a portfolio project.
+        {/* BOTTOM BAR */}
+        <div className="pt-8 border-t border-stone-800 flex flex-col md:flex-row justify-between items-center gap-6">
+          <p className="font-satoshi text-xs text-stone-600">
+            Student Mentoring closed in October 2026. This site stays up as a portfolio project.
           </p>
-          <button
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="annotation transition-opacity hover:opacity-60"
-            style={{ opacity: 0.35, color: "#ede0c4" }}
+          
+          <motion.button 
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            whileHover={{ y: -3 }}
+            className="text-white font-satoshi text-xs font-bold uppercase tracking-widest flex items-center gap-2"
           >
             Back to top ↑
-          </button>
+          </motion.button>
         </div>
       </div>
     </footer>
   );
 }
+

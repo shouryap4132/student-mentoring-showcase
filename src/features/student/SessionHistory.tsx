@@ -26,8 +26,9 @@ export default function SessionHistory() {
   }, []);
 
   if (loading) return (
-    <div className="flex items-center justify-center py-32">
-      <div className="w-6 h-6 border animate-spin" style={{ borderColor: "rgba(201,148,58,0.3)", borderTopColor: "#c9943a" }} />
+    <div className="flex flex-col items-center justify-center py-32 gap-4">
+      <div className="w-10 h-10 border-4 border-stone-100 border-t-black rounded-full animate-spin" />
+      <p className="text-[10px] font-black uppercase tracking-[0.3em] text-stone-400">Loading sessions...</p>
     </div>
   );
 
@@ -36,86 +37,74 @@ export default function SessionHistory() {
 
   return (
     <div className="space-y-8">
-      <div className="pb-6 border-b" style={{ borderColor: "rgba(237,224,196,0.07)" }}>
-        <p className="annotation mb-2" style={{ opacity: 0.4 }}>Your Record</p>
-        <h2 className="font-playfair font-bold" style={{ fontSize: "clamp(1.8rem,3vw,2.8rem)", color: "#ede0c4" }}>
-          Session History
-        </h2>
-        <p className="text-sm mt-2" style={{ color: "#7a6e5f" }}>
-          All past sessions, logged by your tutors.
-        </p>
-      </div>
+      <header>
+        <h2 className="text-4xl font-playfair font-bold text-stone-900">Session History</h2>
+        <p className="text-stone-500 mt-2">All your past tutoring sessions, logged by your tutors.</p>
+      </header>
 
       {sessions.length > 0 && (
-        <div className="grid grid-cols-3 gap-4">
-          {[
-            { label: "Total Sessions", value: sessions.length.toString() },
-            { label: "Total Hours",    value: totalHours.toFixed(1) },
-            { label: "Approved Hrs",   value: approvedHours.toFixed(1) },
-          ].map(({ label, value }) => (
-            <div key={label} className="p-6 border" style={{ background: "#131109", borderColor: "rgba(237,224,196,0.08)" }}>
-              <p className="annotation mb-2" style={{ opacity: 0.4 }}>{label}</p>
-              <p className="font-playfair font-bold text-3xl" style={{ color: "#ede0c4" }}>{value}</p>
-            </div>
-          ))}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="bg-black text-white p-6 rounded-3xl">
+            <p className="text-[10px] uppercase tracking-[0.3em] text-stone-400 mb-2">Total Sessions</p>
+            <p className="text-3xl font-playfair font-bold">{sessions.length}</p>
+          </div>
+          <div className="bg-white border border-stone-200 p-6 rounded-3xl">
+            <p className="text-[10px] uppercase tracking-[0.3em] text-stone-400 mb-2">Total Hours</p>
+            <p className="text-3xl font-playfair font-bold">{totalHours.toFixed(1)}</p>
+          </div>
+          <div className="bg-white border border-stone-200 p-6 rounded-3xl">
+            <p className="text-[10px] uppercase tracking-[0.3em] text-stone-400 mb-2">Approved Hours</p>
+            <p className="text-3xl font-playfair font-bold">{approvedHours.toFixed(1)}</p>
+          </div>
         </div>
       )}
 
       {sessions.length === 0 ? (
-        <div className="py-20 border text-center" style={{ borderColor: "rgba(237,224,196,0.07)", borderStyle: "dashed" }}>
-          <p className="annotation" style={{ opacity: 0.25 }}>No sessions recorded yet</p>
-          <p className="font-playfair italic mt-2" style={{ color: "rgba(237,224,196,0.2)", fontSize: "1.1rem" }}>
-            Sessions appear here once your tutor logs them.
-          </p>
+        <div className="bg-white rounded-[3rem] border-2 border-dashed border-stone-200 p-16 text-center">
+          <p className="text-3xl mb-4">📚</p>
+          <p className="text-stone-400 italic font-medium">No sessions recorded yet.</p>
+          <p className="text-stone-400 text-sm mt-2">Sessions will appear here once your tutor logs them.</p>
         </div>
       ) : (
-        <div className="border overflow-hidden" style={{ borderColor: "rgba(237,224,196,0.08)" }}>
-          {sessions.map((s, i) => (
-            <div
-              key={s.id}
-              className="px-8 py-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
-              style={{
-                borderBottom: "1px solid rgba(237,224,196,0.05)",
-                background: i % 2 === 0 ? "#131109" : "transparent",
-              }}
-            >
-              <div className="flex items-start gap-4">
-                <div
-                  className="flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden"
-                  style={{ width: 40, height: 40, background: "rgba(201,148,58,0.1)", color: "#c9943a" }}
-                >
-                  {s.tutor?.avatar_url ? (
-                    <img src={s.tutor.avatar_url} className="w-full h-full object-cover" alt="" />
-                  ) : (
-                    s.tutor?.full_name?.[0] ?? "?"
-                  )}
-                </div>
+        <div className="space-y-4">
+          {sessions.map((s) => (
+            <div key={s.id} className="bg-white rounded-3xl border border-stone-200 p-8 shadow-sm hover:shadow-md transition-shadow">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
-                  <p className="font-bold text-sm" style={{ color: "#ede0c4" }}>{s.tutor?.full_name ?? "Unknown Tutor"}</p>
-                  <p className="text-xs mt-0.5" style={{ color: "#7a6e5f" }}>
-                    {new Date(s.session_date).toLocaleDateString("en-US", {
-                      weekday: "short", month: "short", day: "numeric", year: "numeric",
-                    })}
-                  </p>
-                  <span
-                    className="annotation mt-2 inline-block"
-                    style={{ color: "rgba(237,224,196,0.4)", background: "rgba(237,224,196,0.05)", padding: "2px 8px" }}
-                  >
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 rounded-full bg-stone-100 flex items-center justify-center overflow-hidden shrink-0">
+                      {s.tutor?.avatar_url ? (
+                        <img src={s.tutor.avatar_url} className="w-full h-full object-cover" alt="" />
+                      ) : (
+                        <span className="text-sm font-bold text-stone-400">{s.tutor?.full_name?.[0] ?? "?"}</span>
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-bold text-stone-900">{s.tutor?.full_name ?? "Unknown Tutor"}</p>
+                      <p className="text-xs text-stone-400">
+                        {new Date(s.session_date).toLocaleDateString("en-US", {
+                          weekday: "short", month: "short", day: "numeric", year: "numeric",
+                        })}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="inline-block text-[10px] font-bold bg-stone-100 px-3 py-1 rounded-lg text-stone-600 uppercase tracking-wider">
                     {s.subject}
                   </span>
                   {s.notes && (
-                    <p className="text-sm mt-2 leading-relaxed" style={{ color: "rgba(237,224,196,0.45)" }}>{s.notes}</p>
+                    <p className="text-sm text-stone-500 mt-3 leading-relaxed">{s.notes}</p>
                   )}
                 </div>
-              </div>
-              <div className="text-right shrink-0">
-                <p className="font-playfair font-bold text-3xl" style={{ color: "#ede0c4" }}>{Number(s.hours).toFixed(1)}h</p>
-                <span
-                  className="annotation mt-1 inline-block"
-                  style={{ color: s.approved ? "#5a7a5e" : "#c9943a" }}
-                >
-                  {s.approved ? "Approved" : "Pending"}
-                </span>
+                <div className="text-right shrink-0">
+                  <p className="text-3xl font-playfair font-bold text-stone-900">{Number(s.hours).toFixed(1)}h</p>
+                  <span className={`inline-block text-[10px] font-bold uppercase px-3 py-1 rounded-full mt-2 ${
+                    s.approved
+                      ? "bg-green-50 text-green-600 border border-green-100"
+                      : "bg-amber-50 text-amber-600 border border-amber-100"
+                  }`}>
+                    {s.approved ? "Approved" : "Pending Approval"}
+                  </span>
+                </div>
               </div>
             </div>
           ))}
